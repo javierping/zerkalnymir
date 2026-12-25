@@ -5,54 +5,49 @@ const all = (selector, root = document) => [...root.querySelectorAll(selector)];
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 const light = navigator.connection?.saveData || navigator.deviceMemory <= 2 || navigator.hardwareConcurrency <= 2;
 document.documentElement.classList.toggle("quiet", light);
-const motion = () => !reduced.matches && !light && !document.hidden;
+const motion = () => !reduced.matches && !light && !document.hidden && !!Element.prototype.animate;
+reduced.addEventListener("change", () => {
+  if (reduced.matches) document.getAnimations().forEach(animation => animation.cancel());
+});
 
-// Anchors and browser history keep their native behaviour.
-const header = $(".header"), burger = $(".menu-btn"), nav = $(".nav");
-const links = all(".nav a");
-const menus = all(".nav details");
-function setMenu(open) {
-  document.body.classList.toggle("menu-open", open);
-  burger.setAttribute("aria-expanded", String(open));
-  burger.setAttribute("aria-label", open ? "Закрыть меню" : "Открыть меню");
-  if (!open) menus.forEach(menu => menu.open = false);
-}
-burger.onclick = () => setMenu(burger.getAttribute("aria-expanded") !== "true");
-menus.forEach(menu => menu.addEventListener("toggle", () => {
-  if (menu.open) menus.filter(item => item !== menu).forEach(item => item.open = false);
-}));
-document.addEventListener("click", event => {
-  if (!header.contains(event.target) || event.target.closest("a")) setMenu(false);
+// Preserve native links, history, focus restoration and scrolling.
+const header = $(".header"), burger = $(".menu-btn"), drawer = $(".drawer");
+const links = all(".drawer nav a");
+const compact = all(".nav a");
+burger.hidden = false;
+burger.onclick = () => {
+  drawer.showModal();
+  drawer.scrollTop = 0;
+  burger.setAttribute("aria-expanded", "true");
+};
+drawer.addEventListener("close", () => burger.setAttribute("aria-expanded", "false"));
+drawer.addEventListener("click", event => {
+  const link = event.target.closest("a");
+  if (!link || closing.has(drawer) || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  if (!link.hash || !motion()) return drawer.close();
+  event.preventDefault();
+  dismiss(drawer).then(() => {
+    if (location.hash === link.hash) $(link.hash).scrollIntoView();
+    else location.hash = link.hash;
+  });
 });
-header.addEventListener("focusout", event => {
-  if (!header.contains(event.relatedTarget)) setMenu(false);
-});
-header.addEventListener("keydown", event => {
-  if (event.key !== "Escape") return;
-  const active = menus.find(menu => menu.open);
-  if (active) {
-    active.open = false;
-    $("summary", active).focus();
-  } else {
-    setMenu(false);
-    burger.focus();
-  }
-});
-matchMedia("(max-width: 1050px)").onchange = () => setMenu(false);
 let ticking = false;
 const sections = links.map(a => $(a.hash));
+const owners = {director:"about", team:"about", video:"archive", awards:"about", reviews:"visit", faq:"visit"};
 function updateNav() {
-  const edge = header.offsetHeight + 60;
-  let index = -1, top = -Infinity;
-  sections.forEach((section, i) => {
-    const y = section.getBoundingClientRect().top;
-    if (y <= edge && y > top) { index = i; top = y; }
-  });
+  const edge = header.offsetHeight + 64;
+  let section = "";
+  for (const element of sections) {
+    if (element.getBoundingClientRect().top <= edge) section = element.id;
+  }
   header.classList.toggle("scrolled", scrollY > 24);
-  links.forEach((link, i) => {
-    if (index === i) link.setAttribute("aria-current", "location");
-    else link.removeAttribute("aria-current");
-  });
+  for (const group of [links, compact]) {
+    const active = "#" + (group === compact ? owners[section] || section : section);
+    for (const link of group) {
+      if (link.hash === active) link.setAttribute("aria-current", "location");
+      else link.removeAttribute("aria-current");
+    }
+  }
   ticking = false;
 }
 function onScroll() {
@@ -65,8 +60,9 @@ addEventListener("scroll", onScroll, {passive: true});
 addEventListener("resize", onScroll);
 updateNav();
 
+let observer;
 if (motion() && window.IntersectionObserver) {
-  const observer = new IntersectionObserver(entries => {
+  observer = new IntersectionObserver(entries => {
     for (const {target, isIntersecting} of entries) {
       if (!isIntersecting) continue;
       observer.unobserve(target);
@@ -74,8 +70,13 @@ if (motion() && window.IntersectionObserver) {
       target.classList.add("enter");
       target.addEventListener("animationend", () => target.classList.remove("enter"), {once: true});
     }
-  }, {rootMargin: "0px 0px -3%"});
-  all(".reveal").forEach((el, i) => {
+  }, {rootMargin: "0px 0px 32px"});
+  const entrances = [
+    ".reveal", ".disciplines", ".award-list article", ".more > summary", ".visit > .button",
+    ".faq h3", ".faq details", ".contact-copy > *:not(.contact-links)", ".contact-links a",
+    ".manual-mode", ".cloud iframe", "body > footer > *", "body > footer div a"
+  ];
+  all(entrances.join(",")).forEach((el, i) => {
     if (el.matches(".work,.review,.person")) el.style.setProperty("--delay", (i % 3) * 55 + "ms");
     observer.observe(el);
   });
@@ -85,41 +86,124 @@ const works = all(".work");
 const performances = works.map(button => ({
   src: button.dataset.src, alt: $("img", button).alt, title: $("b", button).textContent
 }));
-const slides = $(".slides"), order = [4, 0, 5];
-let sceneIndex = 0;
-slides.hidden = false;
+const slider = $(".slider"), scrub = $(".position input"), stage = $(".scenery");
+const scenes = [
+  {src: $("img", stage).getAttribute("src"), title: $(".scene-name").textContent, alt: $("img", stage).alt},
+  performances[4],
+  {src: "gallery/full/дневник важных дат/DSC_7032.webp", title: "«Дневник важных дат»", alt: "Прыжок в красном свете"},
+  performances[0],
+  {src: "gallery/full/тайна глваной игрушки/Зеркальный Мир '24-288.webp", title: "«Тайна главной игрушки»", alt: "Дуэт в зелёных костюмах"}
+];
+let sceneIndex = 0, requested = 0, version = 0;
+all("[hidden]", slider).forEach(item => item.hidden = false);
 function changeScene(step) {
-  sceneIndex = (sceneIndex + step + order.length) % order.length;
-  const item = performances[order[sceneIndex]];
+  requested = (requested + step + scenes.length) % scenes.length;
+  scrub.value = requested + 1;
+  scrub.setAttribute("aria-valuetext", (requested + 1) + " из " + scenes.length + ", " + scenes[requested].title);
+  $(".position i").style.setProperty("--offset", requested * 100 + "%");
+  const item = scenes[requested], id = ++version;
   const img = new Image();
+  img.draggable = false;
   img.alt = item.alt;
   img.onload = () => {
-    if (item !== performances[order[sceneIndex]]) return;
-    $(".scenery").replaceChildren(img);
-    $(".scene-name").textContent = item.title;
-    $(".position b").textContent = "0" + (sceneIndex + 1);
-    $(".position i").style.setProperty("--offset", sceneIndex * 100 + "%");
-    if (motion()) img.animate([{opacity: .45}, {opacity: 1}], {duration: 420});
+    if (version !== id) return;
+    sceneIndex = requested;
+    const previous = stage.lastElementChild;
+    img.className = "frame";
+    stage.replaceChildren(previous, img);
+    if (motion()) {
+      // Both layers carry a mask. Fade the old one all the way out before removing it.
+      const initial = getComputedStyle(previous).opacity;
+      previous.getAnimations().forEach(animation => animation.cancel());
+      previous.animate([{opacity:initial}, {opacity:0}], {duration:490, fill:"forwards"});
+      const transition = img.animate([{opacity: 0, transform: "scale(1.035)"}, {opacity: 1, transform: "scale(1)"}],
+        {duration: 490, easing: "cubic-bezier(.2,.72,.24,1)"});
+      transition.onfinish = transition.oncancel = () => previous.remove();
+    } else previous.remove();
+    const caption = $(".scene-name");
+    caption.textContent = item.title;
+    if (motion()) caption.animate([{opacity:0,transform:"translateY(4px)"},{opacity:1,transform:"none"}], {duration:260});
   };
-  img.onerror = () => $(".scene-name").textContent = "Фото недоступно";
+  img.onerror = () => {
+    if (version !== id) return;
+    $(".scene-name").textContent = "Фото недоступно";
+  };
   img.src = item.src;
 }
 $(".prev").onclick = () => changeScene(-1);
 $(".next").onclick = () => changeScene(1);
+$(".enlarge").onclick = () => view(scenes, sceneIndex);
+scrub.oninput = () => changeScene(Number(scrub.value) - requested - 1);
+slider.onkeydown = event => {
+  if (event.target === scrub) return;
+  if (event.key === "ArrowRight") changeScene(1);
+  if (event.key === "ArrowLeft") changeScene(-1);
+};
 
+// Keep focus inside the modal during its exit. Native close restores the opener.
+const closing = new WeakMap();
+function dismiss(dialog) {
+  if (!motion()) { dialog.close(); return Promise.resolve(); }
+  if (closing.has(dialog)) return closing.get(dialog);
+  const {transform, opacity} = getComputedStyle(dialog);
+  const start = {transform, opacity};
+  const leaving = {opacity:0, transform:"translateY(12px) scale(.99)"};
+  if (dialog === box) {
+    sequence++;
+    const photo = $("img", media);
+    if (!photo.hidden && photo.naturalWidth) {
+      photo.animate([thumbnailState(photo)], {duration:255, easing:"cubic-bezier(.45,0,.4,1)", fill:"forwards"});
+    }
+    leaving.transform = "none";
+  } else if (dialog === drawer) {
+    leaving.transform = "translateX(100%)";
+    leaving.opacity = 1;
+  }
+  dialog.classList.add("leaving");
+  const exit = dialog.animate([start, leaving], {
+    duration: 300, easing:"cubic-bezier(.36,0,.27,1)", fill:"forwards"
+  });
+  const finished = exit.finished.catch(() => {}).then(() => {
+    if (dialog.open) dialog.close();
+    exit.cancel();
+    dialog.classList.remove("leaving");
+    closing.delete(dialog);
+  });
+  closing.set(dialog, finished);
+  return finished;
+}
 all("dialog").forEach(dialog => {
-  $(".modal-close", dialog).onclick = () => dialog.close();
+  $(".modal-close", dialog).onclick = () => dismiss(dialog);
+  dialog.addEventListener("cancel", event => {
+    if (!motion() || !event.cancelable) return;
+    event.preventDefault();
+    dismiss(dialog);
+  });
   dialog.addEventListener("click", event => {
     if (event.target !== dialog) return;
     const rect = dialog.getBoundingClientRect();
     if (event.clientX < rect.left || event.clientX > rect.right ||
-        event.clientY < rect.top || event.clientY > rect.bottom) dialog.close();
+        event.clientY < rect.top || event.clientY > rect.bottom) dismiss(dialog);
   });
 });
 
 const box = $(".lightbox"), media = $(".lightbox-media"), album = $(".album-dialog");
 let pictures = [], current = 0, sequence = 0;
-function showPhoto(index) {
+let origin;
+function thumbnailState(image) {
+  const tile = origin?.getBoundingClientRect();
+  if (!tile?.width || tile.bottom < 0 || tile.top > innerHeight || origin === stage)
+    return {transform:"scale(.96)", opacity:.25};
+  const frame = media.getBoundingClientRect();
+  const dx = tile.x + tile.width / 2 - frame.x - frame.width / 2;
+  const dy = tile.y + tile.height / 2 - frame.y - frame.height / 2;
+  const scale = Math.min(tile.width / image.naturalWidth, tile.height / image.naturalHeight) /
+    Math.min(frame.width / image.naturalWidth, frame.height / image.naturalHeight);
+  return {transform: "translate(" + dx + "px," + dy + "px) scale(" + scale + ")", opacity:.65};
+}
+function showPhoto(index, opening = false) {
+  if (closing.has(box)) return;
+  const direction = index < current ? -1 : 1;
   const id = ++sequence;
   current = (index + pictures.length) % pictures.length;
   const photo = pictures[current];
@@ -127,14 +211,27 @@ function showPhoto(index) {
   $(".lightbox-count").textContent = (current + 1) + " / " + pictures.length;
   $(".retry").hidden = true;
   $("p", media).textContent = "Загружаем фото…";
-  $("img", media).hidden = true;
+  const old = $("img", media);
+  old.hidden = opening;
   const image = new Image();
   image.alt = photo.alt;
   image.onload = () => {
     if (sequence !== id) return;
     $("p", media).textContent = "";
-    $("img", media).replaceWith(image);
-    if (motion()) image.animate([{opacity: 0}, {opacity: 1}], {duration: 210});
+    all("img.retiring", media).forEach(item => item.remove());
+    old.replaceWith(image);
+    if (motion()) {
+      if (!opening && old.naturalWidth) {
+        old.className = "retiring";
+        media.append(old);
+        old.getAnimations().forEach(animation => animation.cancel());
+        const fade = old.animate([{opacity:1}, {opacity:0}], {duration:220, fill:"forwards"});
+        fade.onfinish = fade.oncancel = () => old.remove();
+      }
+      const start = opening ? thumbnailState(image) : {opacity: .3, transform: "translateX(" + direction * 24 + "px)"};
+      image.animate([start, {opacity:1,transform:"none"}],
+        {duration:opening ? 390 : 230, easing:"cubic-bezier(.2,.72,.24,1)"});
+    }
     if (light || document.hidden) return;
     // Keep only the current frame in the DOM. The browser manages its own cache.
     for (const step of [-1, 1]) {
@@ -145,17 +242,23 @@ function showPhoto(index) {
   };
   image.onerror = () => {
     if (id !== sequence) return;
+    old.hidden = true;
     $("p", media).textContent = "Не удалось открыть фото";
     $(".retry").hidden = false;
   };
   image.src = photo.src;
 }
 function view(list, i) {
+  origin = list === scenes ? stage : $("img", document.activeElement);
   pictures = list;
   box.showModal();
-  showPhoto(i);
+  showPhoto(i, true);
 }
 box.addEventListener("close", () => {
+  if (box.open) return;
+  all("img.retiring", media).forEach(item => item.remove());
+  $("img", media).getAnimations().forEach(animation => animation.cancel());
+  origin = null;
   sequence++;
   pictures = [];
   $("img", media).removeAttribute("src");
@@ -167,15 +270,23 @@ box.onkeydown = event => {
   if (event.key === "ArrowRight") showPhoto(current + 1);
   if (event.key === "ArrowLeft") showPhoto(current - 1);
 };
-let touch;
-media.addEventListener("touchstart", e => touch = e.touches.length === 1 ? e.touches[0] : null, {passive: true});
-media.addEventListener("touchend", e => {
-  if (!touch || e.touches.length) return;
-  const dx = e.changedTouches[0].clientX - touch.clientX;
-  const dy = e.changedTouches[0].clientY - touch.clientY;
-  if (Math.abs(dx) > Math.max(45, Math.abs(dy) * 1.4)) showPhoto(current + Math.sign(-dx));
-  touch = null;
-}, {passive: true});
+function swipe(surface, move) {
+  let start;
+  surface.addEventListener("pointerdown", e => {
+    if (!e.isPrimary || e.button !== 0 || e.target.closest("button")) return;
+    surface.setPointerCapture(e.pointerId);
+    start = {id:e.pointerId, x:e.clientX, y:e.clientY};
+  });
+  surface.addEventListener("lostpointercapture", () => start = null);
+  surface.addEventListener("pointerup", e => {
+    if (!start || e.pointerId !== start.id) return;
+    const dx = start.x - e.clientX, dy = start.y - e.clientY;
+    if (Math.abs(dx) > Math.max(40, Math.abs(dy) * 1.4)) move(Math.sign(dx));
+    start = null;
+  });
+}
+swipe(media, step => showPhoto(current + step));
+swipe(stage, changeScene);
 works.forEach((button, i) => button.onclick = () => view(performances, i));
 
 const grid = $(".album-grid"), photos = $(".album-photos");
@@ -186,6 +297,8 @@ function count(n) {
 function thumb(src, title, action) {
   const button = document.createElement("button"), img = new Image();
   img.loading = "lazy";
+  img.width = 480;
+  img.height = 320;
   img.decoding = "async";
   img.alt = title;
   img.onerror = () => img.alt = "Превью недоступно. " + title;
@@ -231,6 +344,7 @@ function loadAlbums() {
       text.append(heading, total);
       button.append(text);
       grid.append(button);
+      observer?.observe(button);
     });
   };
   document.head.append(script);
@@ -245,7 +359,12 @@ if (window.IntersectionObserver) {
 } else loadAlbums();
 
 const frame = $(".video-frame"), play = $(".play"), stop = $(".stop");
+const playerStatus = $(".player-status");
+let playerTimer;
+play.hidden = false;
 function stopVideo() {
+  clearTimeout(playerTimer);
+  playerStatus.textContent = "";
   $("iframe", frame)?.remove();
   stop.hidden = true;
   play.hidden = false;
@@ -254,13 +373,33 @@ play.onclick = () => {
   const iframe = document.createElement("iframe");
   iframe.title = "Видео театра танца «Зеркальный мир»";
   iframe.allowFullscreen = true;
+  const suggestLink = () => {
+    playerStatus.textContent = "Если видео не загрузилось, откройте его по ссылке на Rutube.";
+  };
+  playerTimer = setTimeout(suggestLink, 10000);
+  iframe.onerror = suggestLink;
+  iframe.onload = () => {
+    if (!iframe.isConnected) return;
+    clearTimeout(playerTimer);
+    playerStatus.textContent = "";
+  };
   iframe.src = frame.dataset.player;
   play.hidden = true;
   stop.hidden = false;
+  if (motion()) iframe.animate([{opacity:0}, {opacity:1}], {duration:280});
   frame.append(iframe);
   iframe.focus();
 };
-stop.onclick = () => { stopVideo(); play.focus(); };
+stop.onclick = async () => {
+  const iframe = $("iframe", frame);
+  if (motion() && iframe) {
+    const fade = iframe.animate([{opacity:1},{opacity:0}], {duration:240, fill:"forwards"});
+    await fade.finished.catch(() => {});
+    if (!iframe.isConnected) return;
+  }
+  stopVideo();
+  play.focus();
+};
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) stopVideo();
   else onScroll();

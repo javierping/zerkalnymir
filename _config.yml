@@ -3,6 +3,7 @@ exclude:
   - backend/
   - docs/
   - tests/
+  - DESIGN.md
   - README.md
   - PR_DESCRIPTION.md
   - node_modules/

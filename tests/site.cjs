@@ -5,10 +5,10 @@ const url = "http://127.0.0.1:8132/";
 const errors = [];
 
 async function exercise(browser) {
-  for (const width of [320,360,390,768,1024,1440,1920]) {
+  for (const width of [320,360,390,430,768,844,1024,1440,1920]) {
     const mobile = width < 760;
     const context = await browser.newContext({
-      viewport: {width, height: mobile ? 800 : 950}, reducedMotion: "reduce",
+      viewport: {width, height: width === 844 ? 390 : mobile ? 800 : 950}, reducedMotion: "reduce",
       isMobile: mobile, hasTouch: mobile, locale:"ru-RU"
     });
     const page = await context.newPage();
@@ -18,36 +18,53 @@ async function exercise(browser) {
     page.on("response", r => {
       if (r.url().startsWith(url) && r.status() >= 400) errors.push(r.url());
     });
+    await page.route("https://forms.yandex.ru/**", route => route.fulfill({contentType:"text/html", body:"<p>Local placeholder</p>"}));
     await page.goto(url);
     await page.evaluate(() => document.fonts.ready);
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "width " + width);
-    assert.equal(await page.locator("iframe").count(), 0);
+    assert.equal(await page.locator(".video-frame iframe").count(), 0);
     assert.equal(await page.evaluate(() => document.getAnimations().length), 0);
     assert(await page.evaluate(() => [...document.querySelectorAll('a[href^="#"]')].every(a => document.querySelector(a.hash))));
     assert(await page.evaluate(() => ["tel:", "https://max.ru/", "https://yandex.ru/maps/", "tg://", "https://rutube.ru/video/"]
       .every(prefix => [...document.links].some(a => a.href.startsWith(prefix)))));
-    if (width <= 1050) {
-      await page.click(".menu-btn");
-      await page.keyboard.press("Escape");
-      assert(!await page.isVisible(".nav"));
-      await page.click(".menu-btn");
-    }
-    await page.locator("nav summary").first().click();
-    await page.click('.nav [href="#director"]');
+    await page.click(".menu-btn");
+    assert(await page.isVisible(".drawer"));
+    await page.keyboard.press("Escape");
+    assert(await page.evaluate(() => document.activeElement.matches(".menu-btn")));
+    await page.click(".menu-btn");
+    await page.click('.drawer [href="#director"]');
+    assert(!await page.isVisible(".drawer"));
     assert(page.url().endsWith("#director"));
     assert(await page.evaluate(() => document.querySelector("#director").getBoundingClientRect().top >= document.querySelector("header").offsetHeight));
     if (width === 390 || width === 1440) {
       await page.locator(".brand").first().click();
-      await page.click(".next");
-      await page.locator(".scene-name").getByText(/Глиняных/).waitFor();
+      for (let title of ["Неотступно", "Дневник важных дат", "Глиняных дел мастер", "Тайна главной игрушки", "Сказ о солнце"]) {
+        await page.click(".next");
+        await page.locator(".scene-name").getByText(title).waitFor();
+      }
+      await page.focus(".position input");
+      await page.keyboard.press("ArrowRight");
+      await page.locator(".scene-name").getByText("Неотступно").waitFor();
       await page.click(".prev");
-      await page.getByText("«Неотступно»", {exact:true}).first().waitFor();
-      await page.click(".watch");
+      await page.locator(".scene-name").getByText("Сказ о солнце").waitFor();
+      await page.click(".enlarge");
+      assert.equal(await page.textContent(".lightbox-count"), "1 / 5");
+      await page.keyboard.press("Escape");
+      assert(await page.evaluate(() => document.activeElement.matches(".enlarge")));
+      if (mobile) {
+        const cdp = await context.newCDPSession(page);
+        for (const [type,x] of [["touchStart",305],["touchMove",130],["touchEnd",0]]) {
+          await cdp.send("Input.dispatchTouchEvent", {type,touchPoints:x ? [{x,y:200}] : []});
+        }
+        await page.locator(".scene-name").getByText("Неотступно").waitFor();
+      }
+      await page.click(".menu-btn");
+      await page.click('.drawer [href="#video"]');
       await page.route("https://rutube.ru/**", r => r.fulfill({contentType:"text/html", body:"<p>Test player</p>"}));
       await page.click(".play");
       assert.equal(await page.locator("iframe[allowfullscreen]").count(), 1);
       await page.click(".stop");
-      assert.equal(await page.locator("iframe").count(), 0);
+      assert.equal(await page.locator(".video-frame iframe").count(), 0);
       await page.click(".play");
       await page.evaluate(() => document.querySelector("#archive").scrollIntoView());
       await page.waitForFunction(() => !document.querySelector(".video-frame iframe"));
@@ -82,8 +99,13 @@ async function exercise(browser) {
       await page.keyboard.press("Escape");
       await page.click(".faq summary");
       assert(await page.isVisible(".faq details[open] p"));
-      await page.click(".nav-cta");
-      await page.locator(".manual-mode:visible").click({timeout:500}).catch(() => {});
+      await page.click(".bar .brand");
+      await page.click(".hero-actions .button");
+      assert(await page.isVisible(".cloud iframe"));
+      await page.click(".manual-mode");
+      await page.click(".submit");
+      assert(await page.evaluate(() => document.activeElement.matches("[name=name]")));
+      assert(await page.isVisible("#error-name"));
       await page.fill("[name=name]","Тестовый родитель");
       await page.fill("[name=age]","8");
       await page.fill("[name=phone]","8 000 000-00-00");
@@ -100,7 +122,34 @@ async function exercise(browser) {
     await context.close();
     console.log("OK", width);
   }
+  const motion = await browser.newPage({viewport:{width:1280,height:840},reducedMotion:"no-preference"});
+  await motion.route("https://forms.yandex.ru/**", r => r.fulfill({body:""}));
+  await motion.goto(url);
+  await motion.click(".menu-btn");
+  await motion.click(".drawer .modal-close");
+  await motion.waitForSelector(".drawer", {state:"hidden", timeout:1500});
+  assert(await motion.evaluate(() => document.activeElement.matches(".menu-btn")));
+  await motion.click(".menu-btn");
+  await motion.click('.drawer a[href="#projects"]');
+  await motion.waitForURL("**/#projects");
+  await motion.locator(".work").first().click();
+  await motion.waitForFunction(() => document.querySelector(".lightbox-media img").naturalWidth > 0);
+  await motion.keyboard.press("ArrowRight");
+  await motion.keyboard.press("ArrowLeft");
+  await motion.keyboard.press("Escape");
+  await motion.waitForSelector(".lightbox", {state:"hidden", timeout:1500});
+  assert(await motion.evaluate(() => document.activeElement.matches(".work")));
+  await motion.evaluate(() => {
+    window.scrollTo({top:0,behavior:"instant"});
+    for (let i=0;i<12;i++) document.querySelector(".next").click();
+  });
+  await motion.waitForFunction(() => document.querySelector(".scene-name").textContent.includes("Дневник")
+    && document.querySelectorAll(".scenery img").length === 1);
+  await motion.close();
+  console.log("Motion, rapid input and focus restoration OK");
+
   const nojs = await browser.newPage({javaScriptEnabled:false, viewport:{width:360,height:720}});
+  await nojs.route("https://forms.yandex.ru/**", route => route.fulfill({status:200,body:""}));
   await nojs.goto(url);
   assert(await nojs.isVisible(".studio-phone") && await nojs.isVisible(".studio-address"));
   assert(!await nojs.isVisible("form"));
