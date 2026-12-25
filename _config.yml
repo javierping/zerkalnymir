@@ -1,0 +1,13 @@
+# Pages builds main:/ with Jekyll. Keep only the public site in its output.
+exclude:
+  - backend/
+  - docs/
+  - tests/
+  - README.md
+  - PR_DESCRIPTION.md
+  - node_modules/
+  - .venv/
+  - .env
+  - vendor/
+  - Gemfile
+  - Gemfile.lock
