@@ -24,6 +24,7 @@
       "Текст останется на устройстве. Скопируйте его и отправьте в MAX или Telegram самостоятельно.";
   }
   submit.textContent = initialText;
+  if (!automatic) form.querySelector("legend").textContent = "Текст для сообщения";
   const toggle = document.querySelector(".manual-mode");
   const cloud = document.querySelector(".cloud");
   cloud.hidden = automatic;
@@ -34,12 +35,19 @@
     form.hidden = !cloud.hidden;
     toggle.textContent = cloud.hidden ? "Вернуться к анкете" : "Записаться через MAX или Telegram";
     if (!form.hidden) fields.name.focus();
+    else toggle.focus();
   };
 
   function invalid(field, reason) {
-    status.textContent = reason;
+    const id = "error-" + field.name;
+    document.getElementById(id)?.remove();
+    const hint = document.createElement("span");
+    hint.className = "field-error";
+    hint.id = id;
+    hint.textContent = reason;
+    field.closest("label").append(hint);
     field.setAttribute("aria-invalid", "true");
-    field.setAttribute("aria-describedby", "form-status");
+    field.setAttribute("aria-describedby", id);
     field.focus();
     return null;
   }
@@ -62,11 +70,10 @@
     return {name, age, phone, message: note, consent: fields.consent.checked,
       consent_version: CONSENT_VERSION, website: fields.website.value};
   }
-  form.addEventListener("input", () => {
-    form.querySelectorAll("[aria-invalid]").forEach(field => {
-      field.removeAttribute("aria-invalid");
-      field.removeAttribute("aria-describedby");
-    });
+  form.addEventListener("input", ({target}) => {
+    document.getElementById("error-" + target.name)?.remove();
+    target.removeAttribute("aria-invalid");
+    target.removeAttribute("aria-describedby");
     status.textContent = "";
     submit.textContent = initialText;
   });
@@ -95,6 +102,7 @@
   };
 
   function failed(reason) {
+    status.dataset.tone = "error";
     status.textContent = reason;
     submit.textContent = "Повторить отправку";
     manual.hidden = false;
@@ -109,7 +117,8 @@
     form.querySelector("fieldset").disabled = submit.disabled = true;
     manual.hidden = true;
     submit.textContent = "Отправляем…";
-    status.textContent = "Идёт отправка";
+    status.dataset.tone = "info";
+    status.textContent = "Идёт отправка…";
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 15000);
     try {
@@ -141,6 +150,7 @@
       success.querySelector("h3").textContent = title;
       success.querySelector(".receipt").textContent = "Номер " + result.application_id;
       success.querySelector(".response-time").hidden = test;
+      status.dataset.tone = "ok";
       status.textContent = title + ". " + result.application_id;
       key = fingerprint = null;
       form.reset();

@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#17131c" />
+    <meta name="theme-color" content="#100e15" />
     <meta name="color-scheme" content="light" />
     <meta name="robots" content="index, follow, max-image-preview:large" />
     <meta name="geo.region" content="RU-MOW" />
@@ -21,7 +21,6 @@
     <meta property="og:image" content="https://zerkalnymir.ru/визитка.webp" />
     <title>Театр танца «Зеркальный мир» – студия танца в Солнцево, Москва</title>
     <link rel="icon" href="логотип-mark.webp" type="image/webp" />
-    <link rel="preload" href="fonts/prata-cyrillic.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="fonts/manrope-cyrillic.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="styles.css" />
     <script defer src="script.js"></script>
@@ -67,129 +66,110 @@
     </script>
   </head>
   <body id="top">
-    <a class="skip" href="#about">К содержанию</a>
+    <a class="skip" href="#main">К содержанию</a>
     <svg xmlns="http://www.w3.org/2000/svg" class="icons" aria-hidden="true">
       <symbol id="arrow" viewBox="0 0 24 24"><path d="M2 12h19m-8-8 8 8-8 8"/></symbol>
       <symbol id="play" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M6 4Q6 2 8 3L22 12 8 21Q6 22 6 20Z"/></symbol>
-      <symbol id="pin" viewBox="0 0 24 24"><path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.6"/></symbol>
+      <symbol id="expand" viewBox="0 0 24 24"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></symbol>
     </svg>
     <header class="header">
       <div class="bar wrap">
-        <a class="brand" href="#top">
-          <img src="логотип-mark.webp" width="46" height="46" alt="" />
-          <span>Зеркальный мир<small>Театр танца</small></span>
+        <a class="brand" href="#top" aria-label="Театр танца Анны Восковой «Зеркальный мир», в начало">
+          <img src="логотип-mark.webp" width="48" height="48" alt="" />
+          <span>Театр танца<br />Анны Восковой</span>
         </a>
-        <button class="menu-btn round" aria-label="Открыть меню" aria-expanded="false" aria-controls="navigation"><span></span></button>
-        <nav class="nav" id="navigation" aria-label="Основная навигация">
-          <details>
-            <summary>О театре</summary>
-            <div>
-              <a href="#about">О театре</a>
-              <a href="#director">Руководитель</a>
-              <a href="#team">Педагоги</a>
-              <a href="#awards">Достижения</a>
-            </div>
-          </details>
+        <nav class="nav" aria-label="Основная навигация">
+          <a href="#about">О театре</a>
           <a href="#projects">Постановки</a>
-          <details>
-            <summary>Галерея</summary>
-            <div>
-              <a href="#archive">Фотоархив</a>
-              <a href="#video">Видео</a>
-            </div>
-          </details>
+          <a href="#archive">Галерея</a>
           <a href="#visit">Занятия</a>
-          <a href="#reviews">Отзывы</a>
           <a href="#contact">Контакты</a>
         </nav>
-        <a class="nav-cta button" href="#contact">Записаться <svg aria-hidden="true"><use href="#arrow"/></svg></a>
+        <a class="nav-cta" href="#contact">Записаться</a>
+        <button class="menu-btn" aria-label="Открыть меню" aria-haspopup="dialog" aria-expanded="false" aria-controls="navigation" hidden>
+          <svg aria-hidden="true" viewBox="0 0 32 22"><path d="M1 7h30M1 16h30"/></svg>
+        </button>
       </div>
     </header>
-    <main>
+    <dialog class="drawer" id="navigation" aria-label="Меню театра">
+      <button class="modal-close" aria-label="Закрыть меню" autofocus></button>
+      <a class="brand" href="#top">
+        <img src="логотип-mark.webp" width="46" height="46" alt="" />Зеркальный мир
+      </a>
+      <nav aria-label="Все разделы">
+        <a href="#about">О театре</a>
+        <a href="#director">Руководитель</a>
+        <a href="#team">Педагоги</a>
+        <a href="#projects">Постановки</a>
+        <a href="#archive">Фотогалерея</a>
+        <a href="#video">Видео</a>
+        <a href="#awards">Достижения</a>
+        <a href="#visit">Занятия и цены</a>
+        <a href="#reviews">Отзывы</a>
+        <a href="#faq">Частые вопросы</a>
+        <a href="#contact">Контакты</a>
+      </nav>
+      <a class="button" href="#contact">Записаться на просмотр</a>
+      <a class="drawer-phone" href="tel:+79032105544">+7 903 210-55-44</a>
+    </dialog>
+    <main id="main">
       <section class="hero" aria-labelledby="main-title">
-        <div class="scenery">
-          <img src="на страницу/Неотступно.webp" alt="Артистки театра в постановке «Неотступно»"
-            srcset="images/scene.webp 720w, на%20страницу/Неотступно.webp 1280w"
-            sizes="(max-width: 700px) 100vw, 75vw" fetchpriority="high" width="1280" height="853" />
-        </div>
-        <div class="wrap hero-inner">
-          <div class="hero-copy">
-            <p class="eyebrow">Театр танца Анны Восковой</p>
-            <h1 id="main-title">Зеркальный<br /><em>мир</em></h1>
-            <p class="hero-lead">Современная хореография в&nbsp;Солнцево<br />для девочек от&nbsp;3 до&nbsp;16&nbsp;лет</p>
-            <div class="hero-actions">
-              <a class="button" href="#contact">Записаться на просмотр <svg aria-hidden="true"><use href="#arrow"/></svg></a>
-              <a class="watch" href="#video"><span class="round"><svg aria-hidden="true"><use href="#play"/></svg></span>Посмотреть выступления</a>
-            </div>
-          </div>
-          <div class="hero-foot">
-            <a class="location" href="#contact"><svg aria-hidden="true"><use href="#pin"/></svg>Москва, Солнцево</a>
-            <div class="slides" hidden>
-              <span class="scene-name" aria-live="polite">«Неотступно»</span>
-              <span class="position" aria-hidden="true"><b>01</b><i></i>03</span>
-              <button class="round prev" aria-label="Предыдущая постановка"><svg aria-hidden="true"><use href="#arrow"/></svg></button>
-              <button class="round next" aria-label="Следующая постановка"><svg aria-hidden="true"><use href="#arrow"/></svg></button>
-            </div>
+        <div class="hero-copy wrap">
+          <h1 id="main-title"><span>Зеркальный</span> <span>мир</span></h1>
+          <p class="hero-lead">Современная хореография в&nbsp;Солнцево<br />для девочек от&nbsp;3 до&nbsp;16&nbsp;лет</p>
+          <div class="hero-actions">
+            <a class="button" href="#contact">Записаться на просмотр</a>
           </div>
         </div>
+        <figure class="slider" aria-label="Фотографии постановок" aria-roledescription="Карусель">
+          <div class="scenery">
+            <img src="gallery/full/сказ о солнце/Музыкальный Мир-101.webp" alt="Артистка в белом костюме в прыжке под лиловым светом"
+              fetchpriority="high" draggable="false" width="1920" height="1280" />
+          </div>
+          <figcaption class="slides">
+            <button type="button" class="enlarge" title="Открыть фотографию целиком" hidden><svg aria-hidden="true"><use href="#expand"/></svg><span class="sr-only">Открыть фото </span><span class="scene-name" aria-live="polite" aria-atomic="true">«Сказ о солнце»</span></button>
+            <button class="prev" aria-label="Предыдущая постановка" hidden><svg aria-hidden="true"><use href="#arrow"/></svg></button>
+            <div class="position" hidden>
+              <input type="range" min="1" max="5" value="1" aria-label="Выбрать кадр" aria-valuetext="1 из 5, Сказ о солнце" />
+              <i aria-hidden="true"></i>
+            </div>
+            <button class="next" aria-label="Следующая постановка" hidden><svg aria-hidden="true"><use href="#arrow"/></svg></button>
+          </figcaption>
+        </figure>
+        <a class="watch" href="#projects"><svg aria-hidden="true"><use href="#arrow"/></svg>Постановки</a>
       </section>
 
       <section class="intro section" id="about">
-        <div class="section-mark">О театре</div>
+        <div class="intro-copy reveal">
+          <h2>О театре</h2>
+          <p class="lead">В «Зеркальном мире» девочки занимаются танцем, репетируют спектакли и выступают на&nbsp;сцене.</p>
+          <div class="about-text">
+            <p>При подборе группы и составлении программы мы учитываем возраст и физические возможности каждой девочки. Можно прийти без подготовки. Главное для нас, чтобы ребёнок хотел танцевать.</p>
+            <p>На занятиях мы развиваем пластику, координацию и музыкальность. Артисты учатся импровизировать, слышать друг друга и вместе работать над ролью.</p>
+            <p>Наш театр участвует в телевизионных проектах и неоднократно получал Гран-при на международных конкурсах.</p>
+          </div>
+          <a class="text-link" href="#director">Знакомство с руководителем</a>
+        </div>
         <figure class="class-photo reveal">
           <img src="images/class.webp" loading="lazy" decoding="async" width="1040" height="693" alt="Группа на репетиции в зале театра" />
-          <figcaption>На репетиции <a href="#archive">Фотоархив <svg aria-hidden="true"><use href="#arrow"/></svg></a></figcaption>
+          <figcaption>На репетиции <a href="#archive">Фотоархив</a></figcaption>
         </figure>
-        <div class="intro-copy reveal">
-          <h2>Танец, в котором ребёнок <em>находит себя</em></h2>
-          <p class="lead">Уважаемые родители и будущие артисты!</p>
-          <div class="about-text">
-            <p>
-              В нашей работе мы учитываем возраст, физические возможности и
-              индивидуальные особенности каждой девочки при подборе группы и
-              составлении программы. Главное для нас – не стартовый уровень, а
-              искреннее желание учиться и развиваться.
-            </p>
-            <p>
-              Преподаватели используют комплексную методику: современная
-              хореография, эстрадный танец, джаз-модерн, импровизация, актёрское
-              мастерство, акробатика и элементы физического театра. Такой подход
-              развивает пластику, координацию, музыкальность, сценическое
-              мышление и уверенность – качества, которые остаются с ребёнком на
-              всю жизнь.
-            </p>
-            <p>
-              Театр «Зеркальный мир» – многократный призёр и обладатель Гран-при
-              международных конкурсов, участник телевизионных проектов. Мы
-              работаем системно: от формирования технической базы и творческого
-              поиска до постановок и конкурсной практики. В нашем коллективе
-              дети не просто учатся танцевать – они становятся частью творческой
-              команды, где уважение, дисциплина и раскрытие индивидуальности
-              идут рука об руку.
-            </p>
-          </div>
-        </div>
-        <div class="disciplines reveal">
-          <span>Современная хореография</span><span>Эстрадный танец</span
-          ><span>Джаз-модерн</span><span>Импровизация</span
-          ><span>Актёрское мастерство</span><span>Акробатика</span
-          ><span>Физический театр</span>
-        </div>
+        <details class="disciplines">
+          <summary>Что входит в программу</summary>
+          <p>Современная хореография, эстрадный танец, джаз-модерн, импровизация, актёрское мастерство, акробатика и элементы физического театра.</p>
+        </details>
       </section>
 
       <section class="director section" id="director">
         <div class="director-photo reveal">
-          <img loading="lazy" decoding="async" src="Анна Воскова.webp" alt="Анна Александровна Воскова" /><span
-            class="photo-tag"
-            >Руководитель театра</span
-          >
+          <img loading="lazy" decoding="async" src="Анна Воскова.webp" width="500" height="625" alt="Анна Александровна Воскова" />
         </div>
         <div class="director-copy reveal">
           <div class="section-mark">Художественный руководитель</div>
-          <h2>Анна Александровна <em>Воскова</em></h2>
+          <h2>Анна Александровна Воскова</h2>
           <div class="director-statement">
             <p>
-              Танец и творчество для меня – образ жизни. В Театре танца
+              Для меня танец и творчество стали образом жизни. В Театре танца
               «Зеркальный мир» мы воспитываем не только артистов, но и
               креативных, ответственных и уверенных в себе людей.
             </p>
@@ -217,16 +197,13 @@
 
       <section class="team section" id="team">
         <div class="section-head reveal">
-          <div>
-
-            <h2>Педагоги</h2>
-          </div>
-          <p>Рядом на каждом этапе: от первого движения до большой сцены.</p>
+          <h2>Педагоги</h2>
+          <a class="text-link" href="#visit">Расписание занятий</a>
         </div>
         <div class="team-grid">
           <article class="person reveal">
             <div class="person-photo">
-              <img
+              <img width="500" height="600"
                 src="эли-new.webp"
                 alt="Эли Андреевна Возвахова"
                 loading="lazy"
@@ -251,7 +228,7 @@
           </article>
           <article class="person person-leila reveal">
             <div class="person-photo">
-              <img
+              <img width="500" height="600"
                 src="лейла.webp"
                 alt="Лэйла Евгеньевна Груздева"
                 loading="lazy"
@@ -275,7 +252,7 @@
           </article>
           <article class="person reveal">
             <div class="person-photo">
-              <img
+              <img width="500" height="600"
                 src="катя-1.webp"
                 alt="Катерина Сергеевна Акимова"
                 loading="lazy"
@@ -300,60 +277,59 @@
       <section class="projects section" id="projects">
         <div class="section-head light-head reveal">
           <div>
-            <div class="section-mark">Постановки</div>
-            <h2>Больше, чем <em>движение</em></h2>
+            <h2>Постановки</h2>
           </div>
-          <p class="project-quote">«Танец – язык, которым мы пишем истории»</p>
+          <a class="text-link" href="#video"><svg aria-hidden="true"><use href="#play"/></svg>Смотреть видео</a>
         </div>
         <div class="gallery">
           <button
             class="work reveal"
             data-src="на страницу/Глиняных дел мастер.webp"
           >
-            <img src="на страницу/Глиняных дел мастер.webp" loading="lazy" decoding="async" alt="Выступление Глиняных дел мастер"
+            <img width="1280" height="853" src="на страницу/Глиняных дел мастер.webp" loading="lazy" decoding="async" alt="Выступление Глиняных дел мастер"
               srcset="images/work-9.webp 540w, %D0%BD%D0%B0%20%D1%81%D1%82%D1%80%D0%B0%D0%BD%D0%B8%D1%86%D1%83/%D0%93%D0%BB%D0%B8%D0%BD%D1%8F%D0%BD%D1%8B%D1%85%20%D0%B4%D0%B5%D0%BB%20%D0%BC%D0%B0%D1%81%D1%82%D0%B5%D1%80.webp 1280w"
               sizes="(max-width: 700px) 95vw, 50vw" /><span
-              ><b>«Глиняных дел мастер»</b><small>История в кадрах</small></span
+              ><b>«Глиняных дел мастер»</b></span
             >
           </button>
           <button
             class="work tall reveal"
             data-src="на страницу/Be a woman (2).webp"
           >
-            <img src="на страницу/Be a woman (2).webp" loading="lazy" decoding="async" alt="Выступление Be a woman"
+            <img width="1280" height="853" src="на страницу/Be a woman (2).webp" loading="lazy" decoding="async" alt="Выступление Be a woman"
               srcset="images/work-7.webp 540w, %D0%BD%D0%B0%20%D1%81%D1%82%D1%80%D0%B0%D0%BD%D0%B8%D1%86%D1%83/Be%20a%20woman%20%282%29.webp 1280w"
-              sizes="(max-width: 700px) 95vw, 50vw" /><span><b>«Be a woman»</b><small>История в кадрах</small></span>
+              sizes="(max-width: 700px) 95vw, 50vw" /><span><b>«Be a woman»</b></span>
           </button>
           <button class="work reveal" data-src="на страницу/Ненужные.webp">
-            <img src="на страницу/Ненужные.webp" loading="lazy" decoding="async" alt="Выступление Ненужные"
+            <img width="1280" height="853" src="на страницу/Ненужные.webp" loading="lazy" decoding="async" alt="Выступление Ненужные"
               srcset="images/work-13.webp 540w, %D0%BD%D0%B0%20%D1%81%D1%82%D1%80%D0%B0%D0%BD%D0%B8%D1%86%D1%83/%D0%9D%D0%B5%D0%BD%D1%83%D0%B6%D0%BD%D1%8B%D0%B5.webp 1280w"
-              sizes="(max-width: 700px) 95vw, 50vw" /><span><b>«Ненужные»</b><small>Выступление</small></span>
+              sizes="(max-width: 700px) 95vw, 50vw" /><span><b>«Ненужные»</b></span>
           </button>
           <button
             class="work wide reveal"
             data-src="на страницу/Дети Йеманжи.jpg"
           >
-            <img src="на страницу/Дети Йеманжи.jpg" loading="lazy" decoding="async" alt="Выступление Дети Йеманжи"
+            <img width="1280" height="853" src="на страницу/Дети Йеманжи.jpg" loading="lazy" decoding="async" alt="Выступление Дети Йеманжи"
               srcset="images/work-10.webp 540w, %D0%BD%D0%B0%20%D1%81%D1%82%D1%80%D0%B0%D0%BD%D0%B8%D1%86%D1%83/%D0%94%D0%B5%D1%82%D0%B8%20%D0%99%D0%B5%D0%BC%D0%B0%D0%BD%D0%B6%D0%B8.jpg 1280w"
-              sizes="(max-width: 700px) 95vw, 50vw" /><span><b>«Дети Йеманжи»</b><small>Выступление</small></span>
+              sizes="(max-width: 700px) 95vw, 50vw" /><span><b>«Дети Йеманжи»</b></span>
           </button>
           <button class="work reveal" data-src="на страницу/Неотступно.webp">
-            <img src="на страницу/Неотступно.webp" loading="lazy" decoding="async" alt="Выступление Неотступно"
+            <img width="1280" height="853" src="на страницу/Неотступно.webp" loading="lazy" decoding="async" alt="Выступление Неотступно"
               srcset="images/work-14.webp 540w, %D0%BD%D0%B0%20%D1%81%D1%82%D1%80%D0%B0%D0%BD%D0%B8%D1%86%D1%83/%D0%9D%D0%B5%D0%BE%D1%82%D1%81%D1%82%D1%83%D0%BF%D0%BD%D0%BE.webp 1280w"
-              sizes="(max-width: 700px) 95vw, 50vw" /><span><b>«Неотступно»</b><small>Выступление</small></span>
+              sizes="(max-width: 700px) 95vw, 50vw" /><span><b>«Неотступно»</b></span>
           </button>
           <button class="work reveal" data-src="на страницу/Против ветра.webp">
-            <img src="на страницу/Против ветра.webp" loading="lazy" decoding="async" alt="Выступление Против ветра"
+            <img width="1280" height="853" src="на страницу/Против ветра.webp" loading="lazy" decoding="async" alt="Выступление Против ветра"
               srcset="images/work-15.webp 540w, %D0%BD%D0%B0%20%D1%81%D1%82%D1%80%D0%B0%D0%BD%D0%B8%D1%86%D1%83/%D0%9F%D1%80%D0%BE%D1%82%D0%B8%D0%B2%20%D0%B2%D0%B5%D1%82%D1%80%D0%B0.webp 1280w"
               sizes="(max-width: 700px) 95vw, 50vw" /><span><b>«Против ветра»</b></span>
           </button>
           <button class="work reveal" data-src="на страницу/Звон.webp">
-            <img src="на страницу/Звон.webp" loading="lazy" decoding="async" alt="Выступление Звон"
+            <img width="1280" height="853" src="на страницу/Звон.webp" loading="lazy" decoding="async" alt="Выступление Звон"
               srcset="images/work-11.webp 540w, %D0%BD%D0%B0%20%D1%81%D1%82%D1%80%D0%B0%D0%BD%D0%B8%D1%86%D1%83/%D0%97%D0%B2%D0%BE%D0%BD.webp 1280w"
               sizes="(max-width: 700px) 95vw, 50vw" /><span><b>«Звон»</b></span>
           </button>
           <button class="work reveal" data-src="на страницу/Ассимиляция.webp">
-            <img src="на страницу/Ассимиляция.webp" loading="lazy" decoding="async" alt="Выступление Ассимиляция"
+            <img width="1280" height="853" src="на страницу/Ассимиляция.webp" loading="lazy" decoding="async" alt="Выступление Ассимиляция"
               srcset="images/work-8.webp 540w, %D0%BD%D0%B0%20%D1%81%D1%82%D1%80%D0%B0%D0%BD%D0%B8%D1%86%D1%83/%D0%90%D1%81%D1%81%D0%B8%D0%BC%D0%B8%D0%BB%D1%8F%D1%86%D0%B8%D1%8F.webp 1280w"
               sizes="(max-width: 700px) 95vw, 50vw" /><span><b>«Ассимиляция»</b></span>
           </button>
@@ -362,14 +338,8 @@
 
       <section class="archive section" id="archive">
         <div class="section-head reveal">
-          <div>
-
-            <h2>Фотогалерея</h2>
-          </div>
-          <p>
-            Выберите альбом, чтобы увидеть все фотографии из этой
-            серии.
-          </p>
+          <h2>Фотогалерея</h2>
+          <p>Репетиции и спектакли в фотографиях</p>
         </div>
         <div class="album-grid" aria-live="polite"></div>
         <noscript>Больше фотографий в <a href="https://vk.ru/teatrtancazerkalniimir">сообществе театра</a>.</noscript>
@@ -377,30 +347,25 @@
 
       <section class="video section" id="video">
         <div class="section-head reveal">
-          <div>
-
-            <h2>От первых шагов <em>до света софитов</em></h2>
-          </div>
+          <h2>Театр на видео</h2>
         </div>
         <div class="video-player reveal">
           <div class="video-frame" data-player="https://rutube.ru/play/embed/7b7ec341222ad174ae822a8d7ffe5878">
             <img src="images/stage.webp" alt="Сцена из постановки «Звон»" loading="lazy" width="960" height="640" />
-            <button type="button" class="round play" aria-label="Воспроизвести видео театра"><svg aria-hidden="true"><use href="#play"/></svg></button>
+            <button type="button" class="round play" hidden aria-label="Воспроизвести видео театра"><svg aria-hidden="true"><use href="#play"/></svg></button>
             <button class="modal-close stop" aria-label="Закрыть видео" hidden></button>
           </div>
+          <p class="player-status" role="status"></p>
           <div class="video-caption">
-            <span>RUTUBE · ВИДЕОАРХИВ</span>
-            <a href="https://rutube.ru/video/7b7ec341222ad174ae822a8d7ffe5878/?r=a/" target="_blank" rel="noopener">Открыть на Rutube ↗</a>
+            <span>Театр танца «Зеркальный мир»</span>
+            <a href="https://rutube.ru/video/7b7ec341222ad174ae822a8d7ffe5878/?r=a/" target="_blank" rel="noopener">Открыть на Rutube</a>
           </div>
         </div>
       </section>
 
       <section class="awards section" id="awards">
         <div class="section-head reveal">
-          <div>
-
-            <h2>Наши достижения</h2>
-          </div>
+          <h2>Награды и фестивали</h2>
         </div>
         <div class="award-list">
           <article>
@@ -508,11 +473,8 @@
 
       <section class="visit section" id="visit">
         <div class="section-head reveal">
-          <div>
-
-            <h2>Всё для <em>первого шага</em></h2>
-          </div>
-          <p>Главное о занятиях и впечатления семей театра.</p>
+          <h2>Занятия и цены</h2>
+          <a href="#faq" class="text-link">Частые вопросы</a>
         </div>
         <div class="visit-facts">
           <article class="visit-fact reveal">
@@ -544,7 +506,6 @@
         </div>
         <a class="button" href="#contact">Записаться на просмотр <svg aria-hidden="true"><use href="#arrow"/></svg></a>
         <div class="reviews-head reveal" id="reviews">
-          <div class="section-mark">Говорят о нас</div>
           <h3>Отзывы родителей и зрителей</h3>
         </div>
         <div class="reviews-grid">
@@ -575,12 +536,10 @@
       </section>
 
       <section class="contact section" id="contact">
-        <div class="contact-copy reveal">
-          <div class="section-mark">Контакты</div>
-          <h2>Запись<br /><em>на просмотр</em></h2>
+        <div class="contact-copy">
+          <h2>Запись на&nbsp;просмотр</h2>
           <p>
-            Приглашаем девочек 3–16 лет на знакомство с театром и просмотр.
-            Уровень подготовки не важен.
+            Заполните анкету или позвоните Анне Александровне. Мы подберём группу и договоримся о времени просмотра.
           </p>
           <div class="contact-person">
             <b>Анна Александровна Воскова</b
@@ -617,22 +576,22 @@
             <span>Каналы театра</span>
             <div>
               <a href="tg://resolve?domain=TeatrTancaZerkalniimir"
-                >Telegram ↗</a
+                >Telegram</a
               ><a
                 href="https://max.ru/channel_voskovaZM"
                 target="_blank"
                 rel="noopener"
-                >MAX ↗</a
+                >MAX</a
               ><a
                 href="https://vk.ru/teatrtancazerkalniimir"
                 target="_blank"
                 rel="noopener"
-                >VK ↗</a
+                >VK</a
               ><a
                 href="https://rutube.ru/channel/18616592"
                 target="_blank"
                 rel="noopener"
-                >RUTUBE ↗</a
+                >RUTUBE</a
               >
             </div>
           </div>
@@ -642,19 +601,20 @@
           </p>
         </div>
         <div class="signup">
+          <button type="button" class="manual-mode" aria-controls="signup-form" hidden>Записаться через MAX или Telegram</button>
           <div class="cloud">
             <p><a href="consent.html" target="_blank" rel="noopener">Текст согласия</a> · <a href="privacy.html" target="_blank" rel="noopener">Политика обработки данных</a></p>
-            <iframe loading="lazy" title="Запись в театр танца" src="https://forms.yandex.ru/u/6b2eba3895add595ac4bddf1/?iframe=1&amp;theme=dark" referrerpolicy="no-referrer"></iframe>
-            <a href="https://forms.yandex.ru/u/6b2eba3895add595ac4bddf1/" target="_blank" rel="noopener">Открыть анкету отдельно ↗</a>
+            <a class="open-form" href="https://forms.yandex.ru/u/6b2eba3895add595ac4bddf1/" target="_blank" rel="noopener">Открыть анкету отдельно</a>
+            <iframe loading="lazy" title="Запись в театр танца" src="https://forms.yandex.ru/u/6b2eba3895add595ac4bddf1/?iframe=1&amp;theme=light" referrerpolicy="no-referrer"></iframe>
           </div>
-          <button type="button" class="manual-mode" hidden>Записаться через MAX или Telegram</button>
         <form class="form" id="signup-form" method="post" hidden novalidate>
           <fieldset>
             <legend>Заявка на просмотр</legend>
+          <p class="required-note">Заполните все поля, кроме комментария.</p>
             <label>Имя родителя<input name="name" autocomplete="name" maxlength="100" placeholder="Как к вам обращаться?" required /></label>
             <div class="form-row">
-              <label>Ваш телефон<input type="tel" name="phone" placeholder="+7 999 000-00-00" autocomplete="tel" maxlength="28" required /></label>
-              <label>Возраст ребёнка<input type="number" name="age" min="3" max="16" step="1" placeholder="3–16 лет" inputmode="numeric" required /></label>
+              <label>Телефон с кодом +7 или 8<input type="tel" name="phone" placeholder="+7 999 000-00-00" autocomplete="tel" maxlength="28" required /></label>
+              <label>Возраст от 3 до 16 лет<input type="number" name="age" min="3" max="16" step="1" placeholder="3–16 лет" inputmode="numeric" required /></label>
             </div>
             <label>Комментарий <small>по желанию</small>
               <textarea name="message" rows="3" maxlength="1000" placeholder="Опыт занятий, удобное время"></textarea>
@@ -676,7 +636,7 @@
     <footer>
       <a class="brand" href="#top">
           <img src="логотип-mark.webp" width="46" height="46" alt="" />
-          <span>Зеркальный мир<small>Театр танца</small></span>
+          <span>Зеркальный мир<br /><small>Театр танца</small></span>
         </a>
       <p>ИП Воскова Анна Александровна<br />Москва, улица Богданова, 44<br />© 2026</p>
       <div>
@@ -692,12 +652,12 @@
     <dialog class="lightbox" aria-label="Просмотр фотографий">
       <div class="lightbox-stage">
         <button class="lightbox-close modal-close" type="button" aria-label="Закрыть"></button
-        ><button class="lightbox-prev" aria-label="Предыдущее фото">←</button>
+        ><button class="lightbox-prev round" aria-label="Предыдущее фото"><svg aria-hidden="true"><use href="#arrow"/></svg></button>
         <div class="lightbox-media">
           <img class="lightbox-current" alt="" />
           <p role="status"></p><button class="retry" hidden>Повторить загрузку</button>
         </div>
-        <button class="lightbox-next" aria-label="Следующее фото">→</button>
+        <button class="lightbox-next round" aria-label="Следующее фото"><svg aria-hidden="true"><use href="#arrow"/></svg></button>
         <div class="lightbox-meta" aria-live="polite">
           <span class="lightbox-title"></span
           ><span class="lightbox-count"></span>
