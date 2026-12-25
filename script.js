@@ -31,16 +31,29 @@ drawer.addEventListener("click", event => {
     else location.hash = link.hash;
   });
 });
-let ticking = false;
+let ticking = false, activeSection;
 const sections = links.map(a => $(a.hash));
+const stageSections = all(".hero, .projects, .video, body > footer");
+const root = document.documentElement;
 const owners = {director:"about", team:"about", video:"archive", awards:"about", reviews:"visit", faq:"visit"};
 function updateNav() {
   const edge = header.offsetHeight + 64;
+  // Match the native thumb to the section alongside it, even after expanding a list.
+  const progress = scrollY / Math.max(1, root.scrollHeight - innerHeight);
+  const thumbY = Math.max(24, Math.min(innerHeight - 24, progress * innerHeight));
+  const dark = stageSections.some(section => {
+    const rect = section.getBoundingClientRect();
+    return rect.top <= thumbY && rect.bottom > thumbY;
+  });
   let section = "";
   for (const element of sections) {
     if (element.getBoundingClientRect().top <= edge) section = element.id;
   }
+  root.classList.toggle("on-stage", dark);
   header.classList.toggle("scrolled", scrollY > 24);
+  ticking = false;
+  if (activeSection === section) return;
+  activeSection = section;
   for (const group of [links, compact]) {
     const active = "#" + (group === compact ? owners[section] || section : section);
     for (const link of group) {
@@ -48,7 +61,6 @@ function updateNav() {
       else link.removeAttribute("aria-current");
     }
   }
-  ticking = false;
 }
 function onScroll() {
   if (!ticking && !document.hidden) {
@@ -58,6 +70,7 @@ function onScroll() {
 }
 addEventListener("scroll", onScroll, {passive: true});
 addEventListener("resize", onScroll);
+if (window.ResizeObserver) new ResizeObserver(onScroll).observe(document.body);
 updateNav();
 
 let observer;
@@ -143,16 +156,21 @@ slider.onkeydown = event => {
 // Keep focus inside the modal during its exit. Native close restores the opener.
 const closing = new WeakMap();
 function dismiss(dialog) {
-  if (!motion()) { dialog.close(); return Promise.resolve(); }
   if (closing.has(dialog)) return closing.get(dialog);
+  if (!motion()) { dialog.close(); return Promise.resolve(); }
   const {transform, opacity} = getComputedStyle(dialog);
   const start = {transform, opacity};
   const leaving = {opacity:0, transform:"translateY(12px) scale(.99)"};
   if (dialog === box) {
     sequence++;
+    clearTimeout(loadingHint);
     const photo = $("img", media);
     if (!photo.hidden && photo.naturalWidth) {
-      photo.animate([thumbnailState(photo)], {duration:255, easing:"cubic-bezier(.45,0,.4,1)", fill:"forwards"});
+      const {transform, opacity} = getComputedStyle(photo);
+      photo.getAnimations().forEach(animation => animation.cancel());
+      photo.animate([{transform, opacity}, thumbnailState(photo)], {
+        duration:280, easing:"cubic-bezier(.36,0,.27,1)", fill:"forwards"
+      });
     }
     leaving.transform = "none";
   } else if (dialog === drawer) {
@@ -189,10 +207,11 @@ all("dialog").forEach(dialog => {
 
 const box = $(".lightbox"), media = $(".lightbox-media"), album = $(".album-dialog");
 let pictures = [], current = 0, sequence = 0;
-let origin;
+let origin, openingIndex, loadingHint;
 function thumbnailState(image) {
+  // Only zoom back into the original thumbnail if it still represents this photo.
   const tile = origin?.getBoundingClientRect();
-  if (!tile?.width || tile.bottom < 0 || tile.top > innerHeight || origin === stage)
+  if (current !== openingIndex || !tile?.width || tile.bottom < 0 || tile.top > innerHeight || origin === stage)
     return {transform:"scale(.96)", opacity:.25};
   const frame = media.getBoundingClientRect();
   const dx = tile.x + tile.width / 2 - frame.x - frame.width / 2;
@@ -210,52 +229,77 @@ function showPhoto(index, opening = false) {
   $(".lightbox-title").textContent = photo.title;
   $(".lightbox-count").textContent = (current + 1) + " / " + pictures.length;
   $(".retry").hidden = true;
-  $("p", media).textContent = "Загружаем фото…";
+  clearTimeout(loadingHint);
+  $("p", media).textContent = "";
   const old = $("img", media);
-  old.hidden = opening;
+  if (opening && origin?.naturalWidth) {
+    old.src = origin.currentSrc;
+    old.alt = photo.alt;
+    old.hidden = false;
+    if (motion()) old.animate([thumbnailState(origin), {opacity:1,transform:"none"}],
+      {duration:390, easing:"cubic-bezier(.2,.72,.24,1)"});
+  } else if (opening) old.hidden = true;
+  if (old.hidden || !old.naturalWidth) {
+    loadingHint = setTimeout(() => $("p", media).textContent = "Загружаем фото…", 350);
+  }
   const image = new Image();
   image.alt = photo.alt;
   image.onload = () => {
     if (sequence !== id) return;
+    clearTimeout(loadingHint);
     $("p", media).textContent = "";
+    // Keep the zoom in progress when the full-resolution image replaces its preview.
+    if (opening && !old.hidden && old.naturalWidth) {
+      old.src = image.src;
+      preloadNeighbours();
+      return;
+    }
     all("img.retiring", media).forEach(item => item.remove());
     old.replaceWith(image);
     if (motion()) {
-      if (!opening && old.naturalWidth) {
+      if (!opening && !old.hidden && old.naturalWidth) {
+        const {transform,opacity} = getComputedStyle(old);
         old.className = "retiring";
+        old.alt = "";
         media.append(old);
         old.getAnimations().forEach(animation => animation.cancel());
-        const fade = old.animate([{opacity:1}, {opacity:0}], {duration:220, fill:"forwards"});
+        const fade = old.animate([{transform,opacity}, {transform,opacity:0}], {duration:220, fill:"forwards"});
         fade.onfinish = fade.oncancel = () => old.remove();
       }
       const start = opening ? thumbnailState(image) : {opacity: .3, transform: "translateX(" + direction * 24 + "px)"};
       image.animate([start, {opacity:1,transform:"none"}],
         {duration:opening ? 390 : 230, easing:"cubic-bezier(.2,.72,.24,1)"});
     }
-    if (light || document.hidden) return;
-    // Keep only the current frame in the DOM. The browser manages its own cache.
-    for (const step of [-1, 1]) {
-      const other = new Image();
-      other.fetchPriority = "low";
-      other.src = pictures[(current + step + pictures.length) % pictures.length].src;
-    }
+    preloadNeighbours();
   };
   image.onerror = () => {
     if (id !== sequence) return;
+    clearTimeout(loadingHint);
     old.hidden = true;
     $("p", media).textContent = "Не удалось открыть фото";
     $(".retry").hidden = false;
   };
   image.src = photo.src;
 }
-function view(list, i) {
-  origin = list === scenes ? stage : $("img", document.activeElement);
+function preloadNeighbours() {
+  if (light || document.hidden) return;
+  for (const step of [-1, 1]) {
+    const other = new Image();
+    other.fetchPriority = "low";
+    other.src = pictures[(current + step + pictures.length) % pictures.length].src;
+  }
+}
+function view(list, i, thumbnail = stage) {
+  if (box.open || closing.has(album)) return;
+  origin = thumbnail;
+  openingIndex = i;
   pictures = list;
   box.showModal();
   showPhoto(i, true);
 }
 box.addEventListener("close", () => {
   if (box.open) return;
+  clearTimeout(loadingHint);
   all("img.retiring", media).forEach(item => item.remove());
   $("img", media).getAnimations().forEach(animation => animation.cancel());
   origin = null;
@@ -287,13 +331,9 @@ function swipe(surface, move) {
 }
 swipe(media, step => showPhoto(current + step));
 swipe(stage, changeScene);
-works.forEach((button, i) => button.onclick = () => view(performances, i));
+works.forEach((button, i) => button.onclick = () => view(performances, i, $("img", button)));
 
 const grid = $(".album-grid"), photos = $(".album-photos");
-const plurals = new Intl.PluralRules("ru");
-function count(n) {
-  return n + " " + ({one:"фотография", few:"фотографии", many:"фотографий"})[plurals.select(n)];
-}
 function thumb(src, title, action) {
   const button = document.createElement("button"), img = new Image();
   img.loading = "lazy";
@@ -301,6 +341,7 @@ function thumb(src, title, action) {
   img.height = 320;
   img.decoding = "async";
   img.alt = title;
+  img.onload = () => img.classList.add("ready");
   img.onerror = () => img.alt = "Превью недоступно. " + title;
   img.src = src;
   button.append(img);
@@ -309,16 +350,20 @@ function thumb(src, title, action) {
 }
 function openAlbum(title, items) {
   $(".album-title").textContent = title;
-  $(".album-total").textContent = count(items.length);
   photos.replaceChildren(...items.map((item, i) => {
-    const button = thumb(item.thumb, item.alt, () => view(items, i));
+    const button = thumb(item.thumb, item.alt, () => view(items, i, $("img", button)));
     button.className = "album-photo";
     return button;
   }));
   album.showModal();
   album.scrollTop = 0;
 }
-album.onclose = () => photos.replaceChildren();
+album.onclose = () => { if (!album.open) photos.replaceChildren(); };
+if (window.ResizeObserver) {
+  new ResizeObserver(() => {
+    album.style.setProperty("--head-height", $(".album-head").offsetHeight + "px");
+  }).observe($(".album-head"));
+}
 function loadAlbums() {
   const script = document.createElement("script");
   script.src = "albums.generated.js";
@@ -338,10 +383,9 @@ function loadAlbums() {
       const button = thumb(cover, "", () => openAlbum(title, items));
       button.className = "album-card";
       const text = document.createElement("span");
-      const heading = document.createElement("b"), total = document.createElement("small");
+      const heading = document.createElement("b");
       heading.textContent = title;
-      total.textContent = count(items.length);
-      text.append(heading, total);
+      text.append(heading);
       button.append(text);
       grid.append(button);
       observer?.observe(button);
@@ -408,3 +452,29 @@ addEventListener("pagehide", stopVideo);
 if (window.IntersectionObserver) new IntersectionObserver(entries => {
   if (!entries[0].isIntersecting && !document.fullscreenElement) stopVideo();
 }).observe(frame);
+
+// Keep the native disclosure open until the collapse has finished. Reverse
+// the same timeline on rapid clicks instead of restarting at full height.
+const reviews = $(".visit .more");
+const rows = $(".reviews-grid", reviews);
+let folding;
+$("summary", reviews).addEventListener("click", event => {
+  if (!motion()) return;
+  event.preventDefault();
+  if (folding) {
+    folding.reverse();
+    return;
+  }
+  const expanded = reviews.open;
+  reviews.open = true;
+  const height = rows.offsetHeight;
+  folding = rows.animate([
+    {height:"0px", opacity:0, overflow:"hidden", paddingBlock:"0px"},
+    {height:height + "px", opacity:1, overflow:"hidden", paddingBlock:"20px"}
+  ], {duration:420, easing:"cubic-bezier(.36,0,.26,1)", fill:"both"});
+  if (expanded) folding.reverse();
+  folding.finished.then(() => {
+    reviews.open = folding.playbackRate > 0;
+    folding.cancel();
+  }, () => {}).finally(() => { folding = null; });
+});

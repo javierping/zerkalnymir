@@ -33,7 +33,41 @@
   --ease: cubic-bezier(.2,.72,.24,1);
 }
 * { box-sizing: border-box }
-html,dialog { scrollbar-color: var(--purple) var(--wash) }
+/* Keep native dragging, page keys, touch scrolling and OS contrast settings. */
+html,dialog,textarea {
+  --rail: var(--wash);
+  --thumb: var(--purple);
+  --grip: var(--hover);
+  scrollbar-color: var(--thumb) var(--rail);
+}
+html.on-stage,dialog:not(.drawer) {
+  --rail: var(--stage);
+  --thumb: var(--lilac);
+  --grip: #eee5ff;
+}
+html { background-color: var(--rail) }
+@media (forced-colors: none) and (any-pointer: fine) {
+  @supports selector(::-webkit-scrollbar) {
+    :is(html,dialog,textarea) { scrollbar-color: auto }
+    :is(html,dialog,textarea)::-webkit-scrollbar { width: 14px; height: 14px }
+    :is(html,dialog,textarea)::-webkit-scrollbar-track,
+    :is(html,dialog,textarea)::-webkit-scrollbar-corner { background-color: var(--rail) }
+    :is(html,dialog,textarea)::-webkit-scrollbar-thumb {
+      min-height: 48px;
+      border: 4px solid var(--rail);
+      border-radius: 12px;
+      background-color: var(--thumb);
+    }
+    :is(html,dialog,textarea)::-webkit-scrollbar-thumb:hover {
+      background-color: var(--grip);
+      border-width: 3px;
+    }
+    :is(html,dialog,textarea)::-webkit-scrollbar-thumb:active { border-width: 2px }
+  }
+}
+@media (forced-colors: active) {
+  html,dialog,textarea { scrollbar-color: auto }
+}
 body,h1,h2,h3,p,blockquote,figure,fieldset,ul { margin: 0 }
 body { background: var(--paper); color: var(--ink); font: 500 clamp(1rem,1.18vw,1.125rem)/1.62 var(--body) }
 img { display: block; width: 100%; height: auto; object-fit: cover }
@@ -156,7 +190,6 @@ details p { padding: 0 0 20px }
 .work b,.album-card b { font-weight: 550 }
 .album-grid,.album-photos { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 34px 22px; align-items: start }
 .album-card span { background: var(--paper); font-size: clamp(1.05rem,1.38vw,1.55rem) }
-.album-card small { margin-top: 8px; display: block; font: 600 .9rem var(--body); color: var(--muted) }
 .album-card img,.album-photo img { aspect-ratio: 1.5 }
 .album-card img,.work img,.person-photo img,.album-photo img { transition: transform 360ms var(--ease) }
 .video { display: grid; grid-template-columns: 30% 1fr; align-items: center; gap: var(--gap) }
@@ -187,8 +220,7 @@ details p { padding: 0 0 20px }
 .reviews-head,.faq { margin-top: var(--space) }
 .reviews-head h3,.faq h3 { font-size: clamp(2rem,3.5vw,4rem) }
 .reviews-grid { margin-block: 36px }
-.review { border-top: 1px solid var(--line) }
-.review::before { content: "«"; font: 3.5rem/1 var(--body); color: var(--purple); display: block; height: 50px; margin-top: 22px }
+.review { padding-top: 20px; border-top: 1px solid var(--line) }
 .review footer { margin-top: 16px; font-weight: 800 }
 .faq { display: grid; grid-template-columns: 1fr 1.6fr; gap: var(--gap) }
 .faq details { border-top: 1px solid var(--line) }
@@ -240,6 +272,8 @@ body > footer small { font-weight: 500; font-size: .9rem; color: var(--muted) }
 .legal .draft { color: var(--purple); font-weight: 750 }
 
 /* Native dialogs */
+/* Keep the underlying grid and fixed header stationary while dialogs lock scrolling. */
+html,.album-dialog { scrollbar-gutter: stable }
 html:has(dialog[open]) { overflow: hidden }
 dialog { background: var(--stage); color: var(--paper); border: 0; padding: 0; max-width: 94vw; max-height: 92vh; max-height: 92dvh; overscroll-behavior: contain; border-radius: var(--radius) }
 dialog::backdrop { background: #09070ee8 }
@@ -254,15 +288,15 @@ dialog h3 { margin-bottom: 20px }
 .application-actions .button { padding: 12px; font-size: .9rem }
 .application-copy { grid-column: 1/-1 }
 .receipt { overflow-wrap: anywhere; color: var(--lilac); margin-bottom: 10px }
-.album-dialog { width: min(1250px,94vw) }
-.album-shell { padding: 36px }
-.album-head { display: flex; align-items: end; gap: 18px; margin: 0 44px 26px 0; flex-wrap: wrap }
-.album-head h2 { font-size: clamp(1.8rem,4vw,3.2rem) }
-.album-total { color: var(--lilac) }
-.album-photos { gap: 12px }
+.album-dialog { width: min(1250px,94vw); --inset: clamp(16px,2.4vw,36px); scroll-padding-top: var(--head-height,100px) }
+.album-head { position: sticky; top: 0; z-index: 2; background: var(--stage); display: flex; align-items: baseline; gap: 4px 18px; flex-wrap: wrap; padding: 22px 78px 22px var(--inset); min-height: 78px }
+.album-head h2 { font-size: clamp(1.4rem,3vw,2.6rem); overflow-wrap: anywhere }
+.album-head .modal-close { top: 50%; translate: 0 -50% }
+.album-photos { gap: 12px; padding: 6px var(--inset) var(--inset) }
 .album-photo { overflow: hidden; background: #231e2f }
+.album-photo:active,.album-card:active,.work:active { transform: none }
 .album-photo img { display: block; object-fit: contain }
-.lightbox { width: 100%; height: 100%; max-width: 100%; max-height: 100%; border-radius: 0; background: #0a0910 }
+.lightbox { width: 100%; height: 100%; max-width: 100%; max-height: 100%; border-radius: 0; background: #0a0910; overflow: clip }
 .lightbox-stage { height: 100%; display: grid; align-items: center; justify-items: center; grid-template-columns: 82px minmax(0,1fr) 82px; grid-template-rows: minmax(0,1fr) auto; padding: 40px 0 22px }
 .lightbox-media { width: 100%; height: 100%; position: relative; display: grid; place-content: center; touch-action: pan-y pinch-zoom }
 .lightbox-media img { width: 100%; height: 100%; position: absolute; inset: 0; object-fit: contain; pointer-events: none }
@@ -304,6 +338,7 @@ dialog h3 { margin-bottom: 20px }
   .work:hover,body > footer a:hover { color: var(--lilac) }
 }
 @keyframes shade { from { opacity: 0 } }
+@keyframes unfold { from { opacity: 0; transform: translateY(12px) scale(.99) } }
 @keyframes spin { to { transform: rotate(1turn) } }
 @keyframes appear { from { opacity: .35; transform: translateY(14px) } }
 @keyframes slide-in { from { transform: translateX(100%) } }
@@ -311,7 +346,7 @@ dialog h3 { margin-bottom: 20px }
 @media (prefers-reduced-motion: no-preference) {
   html:not(.quiet) { scroll-behavior: smooth }
   html:not(.quiet) :is(.bar > *, .nav a, .watch, .slides > *, .stop:not([hidden]), .play:not([hidden]),
-    .album-dialog[open] .album-photo, .form:not([hidden]) label, .form:not([hidden]) .submit,
+    .album-photo .ready, .form:not([hidden]) label, .form:not([hidden]) .submit,
     .application-dialog[open] .application-actions > *, .lightbox[open] .round, .lightbox[open] .lightbox-meta) {
     animation: shade 360ms ease-out backwards;
   }
@@ -328,21 +363,21 @@ dialog h3 { margin-bottom: 20px }
   html:not(.quiet) dialog[open]::backdrop { animation: shade var(--switch) var(--ease); transition: opacity 300ms cubic-bezier(.36,0,.27,1) }
   html:not(.quiet) dialog.leaving::backdrop { opacity: 0 }
   @supports (interpolate-size: allow-keywords) {
-    html:not(.quiet) details::details-content {
+    html:not(.quiet) details:not(.visit .more)::details-content {
       interpolate-size: allow-keywords;
       overflow: clip;
       block-size: 0;
       opacity: 0;
       transition: block-size 360ms cubic-bezier(.38,0,.28,1), opacity 320ms ease, content-visibility 360ms allow-discrete;
     }
-    html:not(.quiet) details[open]::details-content { block-size: auto; opacity: 1 }
+    html:not(.quiet) details[open]:not(.visit .more)::details-content { block-size: auto; opacity: 1 }
   }
   html:not(.quiet) .enter:is(.director-photo,.class-photo,.work,.person) img { animation: settle 620ms var(--ease) }
 
   html:not(.quiet) .form:not([hidden]) { animation: appear var(--switch) var(--ease) }
 
   html:not(.quiet) .enter { animation: appear var(--enter) var(--ease) backwards; animation-delay: var(--delay,0ms) }
-  html:not(.quiet) dialog[open]:not(.lightbox) { animation: appear 230ms var(--ease) }
+  html:not(.quiet) dialog[open]:not(.lightbox) { animation: unfold 300ms var(--ease) }
   html:not(.quiet) .lightbox[open] { animation: shade 180ms ease-out }
   html:not(.quiet) dialog.drawer[open] { animation: slide-in var(--switch) var(--ease) }
   html:not(.quiet) :is(.field-error,#form-status:not(:empty)) { animation: appear var(--fast) var(--ease) }
@@ -415,7 +450,10 @@ dialog h3 { margin-bottom: 20px }
   .work img,.work.tall img { aspect-ratio: 1 }
   .work:first-child img,.work:nth-child(6) img { aspect-ratio: 1.5 }
   .work span,.album-card span { font-size: 1rem; padding-top: 12px; overflow-wrap: anywhere }
-  .album-card img { aspect-ratio: 1.2 }
+  .album-card img { aspect-ratio: 1.6 }
+  .album-card span { font-size: .92rem; padding-top: 7px }
+  .album-grid { gap: 16px 10px }
+  .director-photo img,.person-photo img { aspect-ratio: 1.25; max-height: 325px }
   .signup { margin-top: 32px }
   .cloud iframe { height: 880px }
   .award-list article { display: flex; flex-direction: column; align-items: start; padding: 20px 0 }
@@ -427,12 +465,21 @@ dialog h3 { margin-bottom: 20px }
   .visit-fact p { font-size: .9rem }
   .visit-fact span { margin-bottom: 13px }
   body > footer { display: grid }
-  .album-shell { padding: 18px }
-  .album-photos { grid-template-columns: 1fr 1fr; gap: 8px }
+  .album-head { padding-block: 14px; padding-right: 64px }
+  .album-head .modal-close { right: 12px }
+  .album-photos { grid-template-columns: repeat(3,minmax(0,1fr)); gap: 5px }
+  .album-dialog { --inset: 10px; width: 96vw; max-width: 96vw }
+  .album-head { min-height: 60px; align-items: center }
+  .album-head h2 { font-size: 1.16rem }
+  .album-photo img { aspect-ratio: 1.35; object-fit: cover }
   .lightbox-stage { grid-template-columns: 1fr 1fr; grid-template-rows: minmax(0,1fr) auto auto; padding: 66px 0 17px; gap: 10px }
   .lightbox-media { grid-area: 1/1/2/-1 }
   .lightbox-meta { grid-area: 2/1/3/-1; font-size: .9rem; padding: 0 5vw }
   .application-actions { grid-template-columns: 1fr }
+}
+@media (max-height: 500px) {
+  .album-head { min-height: 60px; padding-block: 12px }
+  .album-head h2 { font-size: 1.25rem }
 }
 @media (max-width: 480px) {
   .visit-facts { grid-template-columns: 1fr }
@@ -448,7 +495,14 @@ dialog h3 { margin-bottom: 20px }
   .brand { font-size: .85rem }
   .hero-lead { font-size: .94rem }
   .enlarge svg { display: none }
-  .album-grid,.gallery { grid-template-columns: 1fr }
-  .gallery .work:first-child,.gallery .work:nth-child(6) { grid-column: auto }
-  .work:not(.tall) img,.album-card img { aspect-ratio: 1.5 }
+  .work span { font-size: .92rem }
+}
+/* Keep the disclosure anchored while its rows expand. */
+html:has(.visit .more[open]),html:has(dialog[open]) { overflow-anchor: none }
+.visit .more { scroll-margin-top: calc(var(--bar) + 10px) }
+.visit .more > summary { touch-action: manipulation }
+.visit .more .reviews-grid { margin: 0; padding-block: 20px; display: grid }
+@media (max-width:760px) {
+  .visit .more .reviews-grid { grid-template-columns: minmax(0,1fr); gap: 18px }
+  .visit .more .review { margin: 0 }
 }

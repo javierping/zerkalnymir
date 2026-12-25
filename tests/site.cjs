@@ -125,6 +125,8 @@ async function exercise(browser) {
   const motion = await browser.newPage({viewport:{width:1280,height:840},reducedMotion:"no-preference"});
   await motion.route("https://forms.yandex.ru/**", r => r.fulfill({body:""}));
   await motion.goto(url);
+  const railTheme = () => motion.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--thumb").trim());
+  const stageThumb = await railTheme();
   await motion.click(".menu-btn");
   await motion.click(".drawer .modal-close");
   await motion.waitForSelector(".drawer", {state:"hidden", timeout:1500});
@@ -145,6 +147,40 @@ async function exercise(browser) {
   });
   await motion.waitForFunction(() => document.querySelector(".scene-name").textContent.includes("Дневник")
     && document.querySelectorAll(".scenery img").length === 1);
+  // Use native scrollbars to catch lateral movement when locking the page.
+  await motion.evaluate(() => document.querySelector("#archive").scrollIntoView({behavior: "instant"}));
+  await motion.waitForSelector(".album-card");
+  await motion.waitForFunction(() => document.querySelectorAll(".album-card.enter").length === 0);
+  const positions = () => motion.evaluate(() => [
+    document.querySelector(".menu-btn").getBoundingClientRect().x,
+    document.querySelector(".album-card:nth-child(4)").getBoundingClientRect().x,
+    window.scrollY,
+  ]);
+  const initial = await positions();
+  assert.notEqual(await railTheme(), stageThumb);
+  await motion.locator(".album-card").first().click();
+  await motion.waitForSelector(".album-dialog[open]");
+  assert.equal(await motion.locator(".album-dialog").evaluate(el => getComputedStyle(el).getPropertyValue("--thumb").trim()), stageThumb);
+  assert.deepEqual(await positions(), initial);
+  const last = motion.locator(".album-photo").last();
+  await last.scrollIntoViewIfNeeded();
+  await motion.waitForFunction(() => document.querySelector(".album-dialog").scrollTop > 0);
+  assert(await motion.evaluate(() => {
+    const r = document.querySelector(".album-close").getBoundingClientRect();
+    return document.elementFromPoint(r.x + 15, r.y + 15)?.matches(".album-close");
+  }));
+  const offset = () => motion.locator(".album-dialog").evaluate(el => el.scrollTop);
+  const scroll = await offset();
+  await last.click();
+  assert.deepEqual(await positions(), initial);
+  await motion.waitForSelector(".lightbox[open]");
+  await motion.keyboard.press("Escape");
+  await motion.waitForSelector(".lightbox", {state:"hidden", timeout:1500});
+  assert.equal(await offset(), scroll);
+  await motion.click(".album-close");
+  await motion.waitForSelector(".album-dialog", {state:"hidden", timeout:1500});
+  assert.deepEqual(await positions(), initial);
+  console.log("Album, thumbnail focus, scroll and header positions OK");
   await motion.close();
   console.log("Motion, rapid input and focus restoration OK");
 
@@ -158,6 +194,10 @@ async function exercise(browser) {
 }
 
 (async () => {
-  const b = await chromium.launch({channel: process.env.BROWSER_CHANNEL || "msedge"});
+  const b = await chromium.launch({
+    channel: process.env.BROWSER_CHANNEL || "msedge",
+    ignoreDefaultArgs: ["--hide-scrollbars"],
+    args: ["--disable-features=OverlayScrollbar"],
+  });
   try { await exercise(b); } finally { await b.close(); }
 })();
