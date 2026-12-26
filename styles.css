@@ -35,17 +35,13 @@
 * { box-sizing: border-box }
 /* Keep native dragging, page keys, touch scrolling and OS contrast settings. */
 html,dialog,textarea {
-  --rail: var(--wash);
-  --thumb: var(--purple);
-  --grip: var(--hover);
-  scrollbar-color: var(--thumb) var(--rail);
-}
-html.on-stage,dialog:not(.drawer) {
   --rail: var(--stage);
   --thumb: var(--lilac);
   --grip: #eee5ff;
+  scrollbar-color: var(--thumb) var(--rail);
 }
 html { background-color: var(--rail) }
+html:has(.legal) { background-color: var(--paper) }
 @media (forced-colors: none) and (any-pointer: fine) {
   @supports selector(::-webkit-scrollbar) {
     :is(html,dialog,textarea) { scrollbar-color: auto }
@@ -272,10 +268,14 @@ details p { padding: 0 0 20px }
 .signup { grid-area: 1/2/3/3; min-width: 0; container-type: inline-size; background-color: white }
 .cloud { font-size: .92rem }
 .cloud p { display: flex; flex-wrap: wrap; gap: 0 18px; margin-bottom: 12px }
-.cloud a,.manual-privacy a { display: inline-flex; align-items: center; min-height: 44px }
+.cloud p a { color: var(--muted) }
+.cloud a { display: inline-flex; align-items: center; min-height: 44px }
 .cloud .open-form { font-weight: 700 }
 .open-form::after { content: "↗"; margin-left: .4em }
-.signup .cloud iframe { display: block; width: 100%; height: 700px; border: 0; color-scheme: light }
+.signup .cloud iframe {
+  display: block; width: 100%; height: 700px; border: 0; color-scheme: light;
+  scroll-margin-top: calc(var(--bar) + 16px);
+}
 @container (max-width: 560px) { .signup .cloud iframe { height: 760px } }
 @container (max-width: 414px) { .signup .cloud iframe { height: 810px } }
 @container (max-width: 332px) { .signup .cloud iframe { height: 880px } }
@@ -283,17 +283,21 @@ details p { padding: 0 0 20px }
 .manual-mode::after { content: ""; flex: none; width: 10px; height: 10px; border: solid var(--purple); border-width: 0 2px 2px 0; transform: translateY(-2px) rotate(45deg) }
 .manual-mode[aria-expanded="true"]::after { transform: translateY(3px) rotate(225deg) }
 @media (prefers-reduced-motion: no-preference) {
+  html:not(.quiet) .cloud iframe { transition: height 320ms cubic-bezier(.36,0,.26,1) }
   html:not(.quiet) .manual-mode::after { transition: transform var(--switch) var(--ease) }
 }
 @media (max-width: 760px) {
   .contact-shortcut { display: inline-flex; align-items: center; min-height: 44px; margin-top: 6px }
   .contact .signup { margin: 20px 0 0; padding: 0 }
+  .contact h2 { max-width: none }
+  .contact-copy > p { margin-top: 16px }
 }
 .form { padding-block: 24px }
 .form label,.form :is(input,textarea):focus { scroll-margin-block: calc(var(--bar) + 18px) 24px }
 .form label small.note-warning { display: block; margin: 6px 0 8px; font-size: .9rem }
 .agreement:not([hidden]) + .manual-privacy { display: none }
-.manual-privacy { font-size: .92rem; margin-top: 8px }
+.manual-privacy { font-size: .88rem; color: var(--muted); margin-top: 14px }
+.manual-privacy a { display: block; width: fit-content; padding-block: 6px }
 .manual-privacy a { min-height: 44px }
 .application-dialog textarea,.form input,.form textarea { -webkit-user-select: text; user-select: text }
 legend { margin-bottom: 12px }
@@ -308,11 +312,23 @@ input:not([type="checkbox"],[type="range"]),textarea { display: block; width: 10
 .agreement span:not(.field-error) { flex: 1 }
 .agreement .field-error { flex-basis: 100% }
 .agreement input { width: 21px; height: 21px; margin: 2px 0; flex: none; accent-color: var(--purple) }
-.mode-note:not(:empty),.required-note,.copy-status:not(:empty) { font-size: .92rem; margin-top: 14px; color: var(--muted) }
-.field-error,#form-status:not(:empty) { display: block; margin-top: 8px; background: var(--error-bg); color: var(--error); padding: 6px 10px; font-size: .92rem }
+.mode-note:not(:empty),.copy-status:not(:empty) { font-size: .95rem; margin-top: 12px; color: var(--muted) }
+#form-status:not(:empty) { display: block; margin-top: 8px; background: var(--error-bg); color: var(--error); padding: 6px 10px; font-size: .92rem }
+.field-error { display: block; color: var(--error); font-size: .9rem; line-height: 1.4; margin-top: 6px; font-weight: 600 }
 #form-status[data-tone="info"] { background: var(--wash); color: var(--ink) }
 #form-status[data-tone="ok"] { background: var(--ok-bg); color: var(--ok) }
-[aria-invalid="true"] { border-color: var(--error) !important }
+.form :is(input,textarea):not([type=checkbox]) {
+  transition: border-color var(--fast),box-shadow var(--fast);
+}
+.form :is(input,textarea):not([type=checkbox]):focus {
+  outline: none; border-color: var(--purple); box-shadow: 0 0 0 1px var(--purple);
+}
+.form :is(input,textarea)[aria-invalid="true"]:not([type=checkbox]) {
+  border-color: var(--error); box-shadow: 0 0 0 1px var(--error);
+}
+@media (forced-colors: active) {
+  .form :is(input,textarea):not([type=checkbox]):focus { outline: 2px solid Highlight }
+}
 .submit,.manual { width: 100%; margin-top: 22px }
 .manual { color: var(--purple); min-height: 44px }
 .form .submit { margin-top: 12px }

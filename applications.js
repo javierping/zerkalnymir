@@ -21,15 +21,45 @@
     form.querySelector(".agreement").hidden = true;
     fields.consent.required = false;
     form.querySelector(".mode-note").textContent =
-      "Сайт подготовит текст на вашем устройстве. Скопируйте его и отправьте Анне Александровне в MAX или Telegram. Мессенджер обработает данные по своим правилам.";
+      "Заполните поля, чтобы скопировать готовый текст.";
   }
   submit.textContent = initialText;
-  if (!automatic) form.querySelector("legend").textContent = "Текст для сообщения";
+  if (!automatic) form.querySelector("legend").textContent = "Сообщение для театра";
   const toggle = document.querySelector(".manual-mode");
   const cloud = document.querySelector(".cloud");
   cloud.hidden = automatic;
   form.hidden = !automatic;
   toggle.hidden = automatic;
+  const questionnaire = cloud.querySelector("iframe");
+  if (!automatic) {
+    // Yandex Forms reports its content height, including the confirmation screen.
+    // Accept dimensions only from the actual embedded form, never from other frames.
+    window.addEventListener("message", event => {
+      if (event.origin !== "https://forms.yandex.ru" || event.source !== questionnaire.contentWindow) return;
+      let payload = event.data;
+      if (typeof payload === "string") {
+        try { payload = JSON.parse(payload); } catch { return; }
+      }
+      const height = payload?.["iframe-height"];
+      if (!Number.isFinite(height) || height < 1 || height > 6000) return;
+      const next = Math.max(112, Math.ceil(height));
+      if (questionnaire.style.height === next + "px") return;
+      const bounds = questionnaire.getBoundingClientRect();
+      const topInset = document.querySelector(".header").offsetHeight + 16;
+      const reveal = bounds.height - next > 180 && bounds.bottom > topInset &&
+        bounds.top < topInset && document.activeElement === questionnaire;
+      questionnaire.style.height = next + "px";
+      if (reveal) questionnaire.scrollIntoView({block:"start"});
+    });
+    const shortcut = document.querySelector(".message-shortcut");
+    shortcut?.addEventListener("click", event => {
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      if (toggle.getAttribute("aria-expanded") !== "true") toggle.click();
+      toggle.focus({preventScroll:true});
+      toggle.scrollIntoView({block:"start"});
+    });
+  }
   let fold;
   function settle() {
     form.hidden = toggle.getAttribute("aria-expanded") !== "true";
@@ -79,11 +109,14 @@
     if (/^\d{10}$/.test(phone)) phone = "+7" + phone;
     phone = phone.replace(/^[78](?=\d{10}$)/, "+7");
     const note = fields.message.value.trim();
-    if (!name || name.length > 100) return invalid(fields.name, "Укажите имя родителя до 100 знаков.");
-    if (!Number.isInteger(age) || age < 3 || age > 16)
-      return invalid(fields.age, "Укажите целое число от 3 до 16 лет.");
+    if (!name) return invalid(fields.name, "Введите ваше имя.");
+    if (name.length > 100) return invalid(fields.name, "Достаточно указать только имя.");
+    if (!phone) return invalid(fields.phone, "Введите номер для связи.");
     if (!/^\+7\d{10}$/.test(phone))
-      return invalid(fields.phone, "Введите российский номер телефона с кодом +7 или 8 и десятью цифрами.");
+      return invalid(fields.phone, "Проверьте номер. После +7 должно быть 10 цифр.");
+    if (!fields.age.value) return invalid(fields.age, "Укажите возраст ребёнка.");
+    if (!Number.isInteger(age) || age < 3 || age > 16)
+      return invalid(fields.age, "Укажите возраст в полных годах от 3 до 16.");
     if (note.length > 1000) return invalid(fields.message, "Сократите комментарий до 1000 знаков.");
     if (automatic && !fields.consent.checked)
       return invalid(fields.consent, "Для отправки подтвердите согласие на обработку данных.");

@@ -127,10 +127,12 @@ async function exercise(browser) {
       await page.click(".bar .brand");
       await page.click(".hero-actions .button");
       assert(await page.isVisible(".cloud iframe"));
+      await page.locator(".manual-mode").scrollIntoViewIfNeeded();
       await page.click(".manual-mode");
       await page.click(".submit");
       assert(await page.evaluate(() => document.activeElement.matches("[name=name]")));
       assert(await page.isVisible("#error-name"));
+      assert.equal(await page.textContent("#error-name"), "Введите ваше имя.");
       await page.fill("[name=name]","Тестовый родитель");
       await page.fill("[name=age]","8");
       await page.fill("[name=phone]","8 000 000-00-00");
@@ -185,7 +187,11 @@ async function exercise(browser) {
     window.scrollY,
   ]);
   const initial = await positions();
-  assert.notEqual(await railTheme(), stageThumb);
+  assert.equal(await railTheme(), stageThumb);
+  assert(await motion.evaluate(() => {
+    const style = getComputedStyle(document.documentElement);
+    return style.getPropertyValue("--rail").trim() === style.getPropertyValue("--stage").trim();
+  }));
   await motion.locator(".album-card").first().click();
   await motion.waitForSelector(".album-dialog[open] .album-photo");
   assert.equal(await motion.locator(".album-dialog").evaluate(el => getComputedStyle(el).getPropertyValue("--thumb").trim()), stageThumb);
@@ -211,6 +217,42 @@ async function exercise(browser) {
   console.log("Album, thumbnail focus, scroll and header positions OK");
   await motion.close();
   console.log("Motion, rapid input and focus restoration OK");
+
+  // An isolated form imitates the public Yandex embed resize protocol.
+  for (const reducedMotion of ["reduce","no-preference"]) {
+    const page = await browser.newPage({viewport:{width:390,height:820}, reducedMotion});
+    await localOnly(page);
+    await page.goto(url + "#contact", {waitUntil:"domcontentloaded"});
+    const frame = page.locator(".cloud iframe");
+    await frame.evaluate(el => el.scrollIntoView({behavior:"instant"}));
+    const fixture = page.frameLocator(".cloud iframe").getByText("Local fixture");
+    const resize = height => fixture.evaluate((el, value) =>
+      parent.postMessage(JSON.stringify({"iframe-height":value}), "*"), height);
+    const heightIs = height => page.waitForFunction(value =>
+      document.querySelector(".cloud iframe").offsetHeight === value, height);
+    await resize(825);
+    await heightIs(825);
+    await resize(-50);
+    await page.evaluate(() => window.postMessage('{"iframe-height":92}', "*"));
+    await frame.evaluate(el => {
+      el.focus({preventScroll:true});
+      window.scrollBy({top:460,behavior:"instant"});
+    });
+    assert.equal(await frame.evaluate(el => el.style.height), "825px");
+    const gap = () => page.evaluate(() => document.querySelector(".manual-mode").getBoundingClientRect().top -
+      document.querySelector(".cloud iframe").getBoundingClientRect().bottom);
+    const before = await gap();
+    await resize(155);
+    await heightIs(155);
+    assert.equal(await gap(), before);
+    await page.waitForFunction(() => document.querySelector(".cloud iframe").getBoundingClientRect().top >=
+      document.querySelector(".header").offsetHeight);
+    await page.locator(".message-shortcut").click();
+    await page.waitForSelector("#signup-form:not([hidden])");
+    assert.equal(await page.getAttribute(".manual-mode","aria-expanded"), "true");
+    await page.close();
+  }
+  console.log("Embedded form resizing, confirmation and messenger shortcut OK");
 
   const nojs = await browser.newPage({javaScriptEnabled:false, viewport:{width:360,height:720}});
   await localOnly(nojs);

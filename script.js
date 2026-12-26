@@ -37,24 +37,13 @@ drawer.addEventListener("click", event => {
 });
 let ticking = false, activeSection;
 const sections = links.map(a => $(a.hash));
-const stageSections = all(".hero, .projects, .video, body > footer");
-const root = document.documentElement;
 const owners = {director:"about", team:"about", video:"archive", reviews:"visit", faq:"visit"};
 function updateNav() {
   const edge = header.offsetHeight + 64;
-  // Match the native thumb to the section alongside it, even after expanding a list.
-  const progress = scrollY / Math.max(1, root.scrollHeight - innerHeight);
-  const thumbY = Math.max(24, Math.min(innerHeight - 24, progress * innerHeight));
-  const bounds = new Map(sections.map(element => [element, element.getBoundingClientRect()]));
-  const dark = stageSections.some(section => {
-    const rect = bounds.get(section) || section.getBoundingClientRect();
-    return rect.top <= thumbY && rect.bottom > thumbY;
-  });
   let section = "";
   for (const element of sections) {
-    if (bounds.get(element).top <= edge) section = element.id;
+    if (element.getBoundingClientRect().top <= edge) section = element.id;
   }
-  root.classList.toggle("on-stage", dark);
   header.classList.toggle("scrolled", scrollY > 24);
   ticking = false;
   if (activeSection === section) return;

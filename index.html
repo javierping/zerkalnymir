@@ -624,7 +624,7 @@
       <section class="contact section" id="contact" aria-labelledby="contact-title">
         <div class="contact-copy contact-intro">
           <h2 id="contact-title">Запись на&nbsp;просмотр</h2>
-          <p>Заполните анкету или напишите нам в <a href="#studio-contacts">MAX или Telegram</a>. Мы подберём группу и договоримся о времени просмотра.</p>
+          <p>Заполните анкету или <a class="message-shortcut" href="#studio-contacts">напишите в MAX или Telegram</a>. Поможем выбрать группу и согласуем время просмотра.</p>
           <a class="contact-shortcut" href="#studio-contacts">Все контакты</a>
         </div>
         <div class="signup">
@@ -633,15 +633,14 @@
             <a class="open-form" href="https://forms.yandex.ru/u/6b2eba3895add595ac4bddf1/" target="_blank" rel="noopener">Открыть анкету отдельно</a>
             <p><a href="consent.html" target="_blank" rel="noopener">Текст согласия</a><a href="privacy.html" target="_blank" rel="noopener">Политика обработки данных</a></p>
           </div>
-          <button type="button" class="manual-mode" aria-controls="signup-form" aria-expanded="false" hidden>Записаться через MAX или Telegram</button>
+          <button type="button" class="manual-mode" id="message-booking" aria-controls="signup-form" aria-expanded="false" hidden>Записаться через MAX или Telegram</button>
           <form class="form" id="signup-form" method="post" hidden novalidate>
             <fieldset>
               <legend>Заявка на просмотр</legend>
               <p class="mode-note"></p>
-              <p class="required-note">Заполните все поля, кроме комментария.</p>
-              <label>Имя родителя<input name="name" autocomplete="name" maxlength="100" placeholder="Как к вам обращаться?" required /></label>
+              <label>Ваше имя<input name="name" autocomplete="given-name" maxlength="100" placeholder="Как к вам обращаться?" required /></label>
               <div class="form-row">
-                <label>Телефон родителя<input type="tel" name="phone" placeholder="+7 999 000-00-00" autocomplete="tel" maxlength="28" required /></label>
+                <label>Телефон для связи<input type="tel" name="phone" placeholder="+7 999 000-00-00" autocomplete="tel" maxlength="28" required /></label>
                 <label>Возраст ребёнка<input type="number" name="age" min="3" max="16" step="1" placeholder="От 3 до 16 лет" inputmode="numeric" required /></label>
               </div>
               <label>Комментарий <small>по желанию</small>
@@ -653,7 +652,7 @@
                 <input type="checkbox" name="consent" required />
                 <span>Даю <a href="consent.html" target="_blank" rel="noopener">согласие на обработку персональных данных</a>. <a href="privacy.html" target="_blank" rel="noopener">Политика обработки данных</a>.</span>
               </label>
-              <p class="manual-privacy"><a href="privacy.html" target="_blank" rel="noopener">Политика обработки данных</a></p>
+              <p class="manual-privacy">После копирования отправьте сообщение в MAX или Telegram. <a href="privacy.html" target="_blank" rel="noopener">Политика обработки данных</a></p>
             </fieldset>
             <p role="status" aria-live="polite" id="form-status"></p>
             <button type="submit" class="button submit" aria-describedby="form-status">Отправить заявку</button>
