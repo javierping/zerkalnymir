@@ -138,18 +138,28 @@ details p { padding: 0 0 20px }
 .slider,.scenery,.frame,.scenery::after { position: absolute; inset: 0 }
 .frame { background: #160c1b; pointer-events: none; overflow: hidden }
 .scenery { touch-action: pan-y pinch-zoom }
+.scenery .frame { container-type: size }
 .scenery img {
   position: absolute; right: 0; top: 50%; translate: 0 -49%; width: 64%;
-  max-height: 86%; object-fit: contain; object-position: right;
-  mask-image: linear-gradient(90deg,transparent,#000 22%),linear-gradient(transparent,#000 5%,#000 98%,transparent);
+  max-width: 129cqh; height: auto; object-fit: contain;
+  mask-image: linear-gradient(90deg,transparent,#000 19%),linear-gradient(transparent,#000 6%,#000 96%,transparent);
   mask-composite: intersect;
 }
 .scenery img:not([data-scene]),.scenery img[data-scene="0"] {
-  width: 79%; max-height: 100%; translate: 0 -46%;
+  width: 79%; max-width: 150cqh; translate: 0 -46%;
   mask-image: linear-gradient(90deg,transparent,#000 34%),linear-gradient(transparent,#000 7%,#000 78%,transparent);
 }
-.scenery img[data-scene="2"] { width: 76%; max-height: 114%; translate: 0 -51%; mask-image: linear-gradient(90deg,transparent,#000 24%),linear-gradient(transparent,#000 12%,#000 82%,transparent) }
+.scenery img[data-scene="2"] {
+  width: 65%; max-width: 126cqh; translate: 0 -54%;
+  mask-image: linear-gradient(90deg,transparent,#000 32%),linear-gradient(transparent,#000 20%,#000 95%,transparent);
+}
 .scenery img[data-scene="3"] { width: 61% }
+@media (min-width: 1900px) {
+  .scenery .frame img {
+    right: calc((100% - 1900px) / 2);
+    mask-image: linear-gradient(90deg,transparent,#000 22%,#000 89%,transparent),linear-gradient(transparent,#000 6%,#000 97%,transparent);
+  }
+}
 .scenery::after { content: ""; background: linear-gradient(0deg,#0e0815e8,transparent 23%,transparent 80%,#1009159e), linear-gradient(90deg,#0d091264,transparent 70%) }
 .scene-feedback { position: absolute; right: var(--gutter); bottom: calc(3.6vh + 58px); font-size: .88rem }
 .scene-feedback:has(.scene-status:empty),.photo-feedback:has(p:empty) { display:none }
@@ -303,6 +313,11 @@ details p { padding: 0 0 20px }
 legend { margin-bottom: 12px }
 .form label { display: block; font-size: .95rem; font-weight: 650; margin-top: 18px }
 .form label small { color: var(--muted); margin-left: 4px; font-weight: 500 }
+.phone-field { display: block; position: relative }
+.phone-field > span { position: absolute; left: 14px; top: 50%; translate: 0 -50%; font: 650 1rem var(--body); pointer-events: none }
+.phone-field input[type="tel"]:not([type=range]) { padding-left: 48px; font-variant-numeric: tabular-nums }
+.form #phone-hint { display: block; margin: 5px 0 0; font-size: .85rem }
+.form label:has(#error-phone) #phone-hint { display: none }
 .form-row,.application-actions { display: grid; grid-template-columns: 1.3fr 1fr; gap: 16px }
 @container (max-width: 460px) { .form-row { display: block } }
 input:not([type="checkbox"],[type="range"]),textarea { display: block; width: 100%; padding: 12px 14px; margin-top: 6px; resize: vertical; font: 500 1rem/1.5 var(--body); border-radius: var(--radius); border: 1px solid #84798e; background: white; color: var(--ink) }
@@ -486,14 +501,17 @@ dialog h3 { margin-bottom: 20px }
   .bar { gap: 16px }
   .hero { min-height: auto; align-items: end; padding: clamp(298px,87vw,490px) 0 102px }
   .scenery .frame img {
-    width: 100%; height: auto; top: 66px; max-height: 420px; object-position: center; translate: 0;
+    width: 100%; height: auto; top: 66px; max-width: none; max-height: 420px; object-position: center; translate: 0;
     mask-image: linear-gradient(transparent,#000 6%,#000 97%,transparent); mask-composite: add;
   }
-  .scenery .frame img:is(:not([data-scene]),[data-scene="0"],[data-scene="2"]) {
+  .scenery .frame img:is(:not([data-scene]),[data-scene="0"]) {
     width: 137%; right: -17%; top: 48px; max-height: 560px;
     mask-image: linear-gradient(transparent,#000 6%,#000 71%,transparent 98%);
   }
-  .scenery .frame img[data-scene="2"] { width: 149%; right: -29%; top: 10px; mask-image: linear-gradient(transparent,#000 26%,#000 80%,transparent) }
+  .scenery .frame img[data-scene="2"] {
+    width: min(112%, 640px); top: 52px; right: 50%; translate: 50% 0;
+    mask-image: linear-gradient(transparent,#000 25%,#000 96%,transparent);
+  }
   .scenery::after { background: linear-gradient(0deg,#100e15,transparent 56%,transparent 86%,#100a19a1) }
   .scene-feedback { bottom: 73px }
   .scene-retry { min-height: 36px }
