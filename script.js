@@ -96,11 +96,24 @@ all("dialog").forEach(dialog => {
   });
 });
 
+// Keep a small number of nearby frames in the browser's image cache.
+const speculate = !light && !/2g/.test(navigator.connection?.effectiveType || "");
+const nearby = new Map();
+function warm(item) {
+  if (!speculate || document.hidden || nearby.has(item.src)) return;
+  const image = new Image();
+  image.fetchPriority = "low";
+  image.onerror = () => nearby.delete(item.src);
+  image.src = item.src;
+  nearby.set(item.src, image);
+  if (nearby.size > 6) nearby.delete(nearby.keys().next().value);
+}
+
 // Each viewer has one pending request. Never publish metadata for an image
 // until its pixels are ready. Keep the opaque base until the fade completes.
 function viewer(surface, status, retry, commit) {
   let items = [], current = -1, pending = -1, failed = -1, generation = 0;
-  let fade, hint;
+  let fade, hint, preload;
   function setStatus(message = "", error = false) {
     clearTimeout(hint);
     status.textContent = message;
@@ -126,23 +139,37 @@ function viewer(surface, status, retry, commit) {
     fade = layer.animate([{opacity:0}, {opacity:1}], {duration:240, easing:"ease-out"});
     fade.onfinish = fade.oncancel = () => previous.remove();
   }
-  async function load(index) {
+  async function load(index, preview) {
     if (!items.length) return;
     const id = ++generation;
+    clearTimeout(preload);
     index = (index + items.length) % items.length;
     failed = -1;
     pending = index === current ? -1 : index;
     setStatus();
     if (pending < 0) return;
-    hint = setTimeout(() => setStatus("Открываем фото…"), 160);
     const item = items[index];
-    const image = new Image();
+    const image = nearby.get(item.src) || new Image();
+    nearby.delete(item.src);
+    // On opening, the already visible thumbnail has the same composition as
+    // the original. Both layers use contain in the same fixed-size viewport.
+    if (preview?.naturalWidth && !image.naturalWidth) {
+      const small = new Image();
+      small.src = preview.currentSrc;
+      small.alt = item.alt;
+      small.className = "preview";
+      display(small);
+      commit(item, index, items.length);
+    } else {
+      hint = setTimeout(() => setStatus("Открываем фото…"), 200);
+    }
+    image.fetchPriority = "high";
     image.draggable = false;
     image.alt = item.alt;
     image.dataset.scene = index;
     try {
       if (image.decode) {
-        image.src = item.src;
+        if (!image.src) image.src = item.src;
         await image.decode();
       } else {
         await new Promise((resolve, reject) => {
@@ -164,13 +191,20 @@ function viewer(surface, status, retry, commit) {
     display(image);
     commit(item, index, items.length);
     setStatus();
+    if (surface === media && speculate) {
+      preload = setTimeout(() => {
+        if (!box.open || id !== generation) return;
+        warm(items[(current + 1) % items.length]);
+        warm(items[(current + items.length - 1) % items.length]);
+      }, 65);
+    }
   }
   retry.onclick = () => load(failed);
   return {
     load,
     step: delta => load((pending >= 0 ? pending : current >= 0 ? current : failed) + delta),
     get current() { return current; },
-    stop() { generation++; pending = -1; clearTimeout(hint); },
+    stop() { generation++; pending = -1; clearTimeout(hint); clearTimeout(preload); },
     get busy() { return pending >= 0; },
     reset(list = [], index = -1) {
       generation++;
@@ -195,7 +229,7 @@ const slider = $(".slider"), scrub = $(".position input"), stage = $(".scenery")
 const scenes = [
   {src: $("img", stage).getAttribute("src"), title: $(".scene-name").textContent, alt: $("img", stage).alt},
   performances[4],
-  {src: "gallery/full/дневник важных дат/DSC_7032.webp", title: "«Дневник важных дат»", alt: "Прыжок в красном свете"},
+  {src: "gallery/full/дневник важных дат/DSC_6929.webp", title: "«Дневник важных дат»", alt: "Две танцовщицы в чёрных платьях на сцене в лиловом свете"},
   {src: "gallery/full/тайна глваной игрушки/Зеркальный Мир '24-288.webp", title: "«Тайна главной игрушки»", alt: "Танцовщица в зелёном костюме в глубоком прогибе"}
 ];
 const enlarge = $(".enlarge");
@@ -206,6 +240,16 @@ const hero = viewer(stage, $(".scene-status"), $(".scene-retry"), (item, index, 
   $(".position i").style.setProperty("--offset", index * 100 + "%");
 });
 hero.reset(scenes, 0);
+const firstScene = $("img", stage);
+function warmScenes() {
+  if (stage.getBoundingClientRect().bottom > 0) {
+    for (const index of [1,3,2]) warm(scenes[index]);
+  }
+}
+if (speculate) {
+  if (firstScene.complete) warmScenes();
+  else firstScene.addEventListener("load", warmScenes, {once:true});
+}
 all(".slides [hidden]", slider).forEach(item => item.hidden = false);
 $(".prev").onclick = () => hero.step(-1);
 $(".next").onclick = () => hero.step(1);
@@ -231,12 +275,12 @@ const full = viewer(media, $("p", media), $(".retry"), (item, index, count) => {
   $(".lightbox-title").textContent = item.title;
   $(".lightbox-count").textContent = (index + 1) + " / " + count;
 });
-function view(list, i) {
+function view(list, i, preview) {
   if (box.open) return;
   full.reset(list);
   $(".lightbox-title").textContent = $(".lightbox-count").textContent = "";
   box.showModal();
-  full.load(i);
+  full.load(i, preview);
 }
 box.onclose = () => {
   if (box.open) return;
@@ -275,7 +319,7 @@ function swipe(surface, move) {
 }
 swipe(media, full.step);
 swipe(stage, hero.step);
-works.forEach((button, i) => button.onclick = () => view(performances, i));
+works.forEach((button, i) => button.onclick = () => view(performances, i, $("img", button)));
 
 function afterExit(dialog, cleanup) {
   const effects = dialog.getAnimations?.() || [];
@@ -312,12 +356,34 @@ function loadAlbums() {
   });
   return archiveRequest;
 }
+// Fetch the small manifest as the archive approaches. A failed speculative
+// request is retried by the regular open path with its own error UI.
+if (speculate && window.IntersectionObserver) {
+  const near = new IntersectionObserver(entries => {
+    if (!entries.some(entry => entry.isIntersecting)) return;
+    near.disconnect();
+    loadAlbums().catch(() => {});
+  }, {rootMargin:"850px"});
+  near.observe($(".archive"));
+}
+// Native lazy loading may queue the entire album inside a scrolling dialog.
+// Load the first rows immediately, then keep one more row ahead of the user.
+function requestThumb(img) {
+  img.srcset = img.dataset.srcset;
+  img.src = img.dataset.src;
+}
+const nearThumb = window.IntersectionObserver && new IntersectionObserver(entries => {
+  for (const {target, isIntersecting} of entries) {
+    if (!isIntersecting || !target.isConnected) continue;
+    nearThumb.unobserve(target);
+    requestThumb(target);
+  }
+}, {root:album, rootMargin:"160px 0px"});
 function thumb(item, i, items) {
   const button = document.createElement("button"), img = new Image();
   button.className = item.height > item.width ? "album-photo portrait" : "album-photo";
   button.setAttribute("aria-label", "Открыть фото " + (i + 1) + " из " + items.length);
   button.setAttribute("aria-haspopup", "dialog");
-  img.loading = "lazy";
   img.width = item.width;
   img.height = item.height;
   img.decoding = "async";
@@ -325,10 +391,12 @@ function thumb(item, i, items) {
   img.onload = () => button.classList.add("ready");
   img.onerror = () => button.classList.add("unavailable");
   img.sizes = "(max-width: 760px) 46vw, (max-width: 1050px) 29vw, min(22vw, 285px)";
-  img.srcset = item.srcset;
-  img.src = item.thumb;
+  img.dataset.srcset = item.srcset;
+  img.dataset.src = item.thumb;
+  if (i < 6 || !nearThumb) requestThumb(img);
+  else nearThumb.observe(img);
   button.append(img);
-  button.onclick = () => view(items, i);
+  button.onclick = () => view(items, i, img);
   return button;
 }
 async function openAlbum(index) {
@@ -336,6 +404,7 @@ async function openAlbum(index) {
   albumRetry.hidden = true;
   albumStatus.textContent = "Открываем альбом…";
   $(".album-title").textContent = $("b", cards[index]).textContent;
+  nearThumb?.disconnect();
   photos.replaceChildren();
   if (!album.open) album.showModal();
   else $(".album-close").focus({preventScroll:true});
@@ -356,10 +425,16 @@ async function openAlbum(index) {
     albumRetry.onclick = () => openAlbum(index);
   }
 }
-cards.forEach((card, index) => card.onclick = () => openAlbum(index));
+cards.forEach((card, index) => {
+  card.onclick = () => openAlbum(index);
+  const prime = () => { if (speculate) loadAlbums().catch(() => {}); };
+  card.addEventListener("pointerenter", prime, {once:true});
+  card.addEventListener("focus", prime, {once:true});
+});
 album.onclose = () => {
   if (album.open) return;
   albumVersion++;
+  nearThumb?.disconnect();
   afterExit(album, () => photos.replaceChildren());
 };
 if (window.ResizeObserver) {

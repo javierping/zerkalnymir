@@ -135,7 +135,14 @@ async function exercise(browser) {
       assert.equal(await page.textContent("#error-name"), "Введите ваше имя.");
       await page.fill("[name=name]","Тестовый родитель");
       await page.fill("[name=age]","8");
-      await page.fill("[name=phone]","8 000 000-00-00");
+      for (const bad of ["123456789", "80000000000", "+10000000000", "123ABC4567", "+712345678901"]) {
+        await page.fill("[name=phone]",bad);
+        await page.click(".submit");
+        assert(await page.isVisible("#error-phone"));
+        assert(!await page.isVisible(".application-dialog"));
+      }
+      await page.fill("[name=phone]","+7 (000) 000-00-00");
+      assert.equal(await page.inputValue("[name=phone]"), "0000000000");
       await page.click(".submit");
       assert(await page.isVisible(".application-dialog"));
       assert.match(await page.inputValue(".application-text"), /\+70000000000/);

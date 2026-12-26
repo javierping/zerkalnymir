@@ -640,7 +640,10 @@
               <p class="mode-note"></p>
               <label>Ваше имя<input name="name" autocomplete="given-name" maxlength="100" placeholder="Как к вам обращаться?" required /></label>
               <div class="form-row">
-                <label>Телефон для связи<input type="tel" name="phone" placeholder="+7 999 000-00-00" autocomplete="tel" maxlength="28" required /></label>
+                <label>Телефон для связи
+                  <span class="phone-field"><span>+7</span><input type="tel" inputmode="numeric" name="phone" autocomplete="tel-national" placeholder="999 000-00-00" aria-describedby="phone-hint" data-hint="phone-hint" required /></span>
+                  <small id="phone-hint">10 цифр после +7</small>
+                </label>
                 <label>Возраст ребёнка<input type="number" name="age" min="3" max="16" step="1" placeholder="От 3 до 16 лет" inputmode="numeric" required /></label>
               </div>
               <label>Комментарий <small>по желанию</small>

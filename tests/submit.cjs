@@ -12,7 +12,7 @@ const script = fs.readFileSync(path.join(__dirname, "../applications.js"), "utf8
 async function fill(page) {
   await page.fill("[name=name]", "Тестовый родитель");
   await page.fill("[name=age]", "8");
-  await page.fill("[name=phone]", "8 (000) 000-00-00");
+  await page.fill("[name=phone]", "+7 (000) 000-00-00");
   await page.fill("[name=message]", "Тест");
 }
 async function run(browser) {
@@ -73,7 +73,7 @@ async function run(browser) {
   });
   await button.click();
   await page.locator(".manual").waitFor();
-  assert.equal(await page.inputValue("[name=phone]"), "8 (000) 000-00-00");
+  assert.equal(await page.inputValue("[name=phone]"), "0000000000");
   await button.click();
   await page.getByText(/Слишком много попыток/).waitFor();
   assert.equal(requests[1],requests[2]);

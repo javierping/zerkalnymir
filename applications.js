@@ -102,16 +102,28 @@
     return null;
   }
 
+  // Keep the country code outside the editable part. A pasted international
+  // number can include its own +7. Never silently truncate extra digits.
+  fields.phone.addEventListener("input", () => {
+    const field = fields.phone;
+    const digits = field.value.replace(/[\s()–—-]/g, "").replace(/^\+7/, "");
+    if (/^\d*$/.test(digits) && digits !== field.value) {
+      const position = field.selectionStart;
+      const tail = field.value.slice(position).replace(/\D/g, "").length;
+      field.value = digits;
+      const caret = Math.max(0, digits.length - tail);
+      field.setSelectionRange(caret, caret);
+    }
+  });
+
   function readForm() {
     const name = fields.name.value.trim().replace(/\s+/g, " ");
     const age = fields.age.valueAsNumber;
-    let phone = fields.phone.value.replace(/[\s()–—-]/g, "");
-    if (/^\d{10}$/.test(phone)) phone = "+7" + phone;
-    phone = phone.replace(/^[78](?=\d{10}$)/, "+7");
+    const phone = "+7" + fields.phone.value;
     const note = fields.message.value.trim();
     if (!name) return invalid(fields.name, "Введите ваше имя.");
     if (name.length > 100) return invalid(fields.name, "Достаточно указать только имя.");
-    if (!phone) return invalid(fields.phone, "Введите номер для связи.");
+    if (!fields.phone.value) return invalid(fields.phone, "Введите номер для связи.");
     if (!/^\+7\d{10}$/.test(phone))
       return invalid(fields.phone, "Проверьте номер. После +7 должно быть 10 цифр.");
     if (!fields.age.value) return invalid(fields.age, "Укажите возраст ребёнка.");

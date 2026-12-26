@@ -134,6 +134,8 @@ async function burst(page, selector, count, ms) {
 }
 
 async function gallery(page, fault) {
+  // Fail the background request as well as the first explicit navigation.
+  fault.match = r => decodeURIComponent(r.url()).endsWith("/Неотступно.webp");
   const cdp = await page.context().newCDPSession(page);
   const metrics = {Layout:0, Paint:0, LayoutShift:0};
   cdp.on("Tracing.dataCollected", ({value}) => {
