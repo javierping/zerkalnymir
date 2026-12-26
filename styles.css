@@ -69,7 +69,8 @@ html { background-color: var(--rail) }
   html,dialog,textarea { scrollbar-color: auto }
 }
 body,h1,h2,h3,p,blockquote,figure,fieldset,ul { margin: 0 }
-body { background: var(--paper); color: var(--ink); font: 500 clamp(1rem,1.18vw,1.125rem)/1.62 var(--body) }
+body { -webkit-user-select: none; user-select: none; background: var(--paper); color: var(--ink); font: 500 clamp(1rem,1.18vw,1.125rem)/1.62 var(--body) }
+input,textarea,[contenteditable="true"] { -webkit-user-select: text; user-select: text }
 img { display: block; width: 100%; height: auto; object-fit: cover }
 svg { flex: none; width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.65; stroke-linecap: round; stroke-linejoin: round }
 .icons, [hidden] { display: none !important }
@@ -102,7 +103,7 @@ h3,legend { font-size: clamp(1.5rem,2.2vw,2.375rem) }
 summary { display: flex; justify-content: space-between; align-items: center; gap: 14px; font-weight: 700; min-height: 48px; list-style: none }
 summary::-webkit-details-marker { display: none }
 summary::after { content: "+"; font: 400 1.5rem var(--body); transition: transform var(--switch) var(--ease) }
-details[open] > summary::after { transform: rotate(45deg) }
+details[open]:not([data-fold="closed"]) > summary::after { transform: rotate(45deg) }
 details p { padding: 0 0 20px }
 
 /* Navigation */
@@ -114,23 +115,44 @@ details p { padding: 0 0 20px }
 .nav a,.drawer-phone { display: inline-flex; align-items: center; min-height: 44px; position: relative }
 .nav a::after { position: absolute; content: ""; height: 1px; left: 0; right: 0; bottom: 4px; background: currentColor; transform-origin: left center; transform: scaleX(0); transition: transform var(--switch) var(--ease) }
 .nav [aria-current]::after { transform: scaleX(1) }
-.nav-cta { display: none; color: inherit }
+.nav-cta { color: var(--lilac); opacity: 0; visibility: hidden; transition: opacity var(--fast), visibility var(--fast) }
+.scrolled .nav-cta { opacity: 1; visibility: visible }
+.fallback { display: flex; padding: calc(var(--bar) + 10px) var(--gutter) 20px; gap: 12px; flex-wrap: wrap; color: white; background: var(--stage) }
+.fallback a { padding: 8px 0 }
+.bar,.nav { gap: clamp(16px,2vw,40px) }
 .scrolled { background: var(--stage) }
 .menu-btn { width: 46px; height: 46px; margin-right: -6px; display: grid; place-items: center }
 .menu-btn svg { width: 30px; height: 22px; stroke-width: 1.65 }
 
 /* Stage */
 .hero { position: relative; display: grid; align-items: center; background: #170b1c; isolation: isolate; color: white; min-height: clamp(630px,91svh,950px); padding: calc(var(--bar) + 52px) 0 118px; overflow: clip }
-.hero-copy { z-index: 1; pointer-events: none }
-.hero-copy a { pointer-events: auto }
+.hero-copy { z-index: 1; width: fit-content }
 .hero h1 { font-size: clamp(72px,8.1vw,140px); line-height: .99; letter-spacing: -.055em; font-weight: 480; margin-left: -.05em }
 .hero h1 span { display: block; width: fit-content }
 .hero-lead { font-size: clamp(1.125rem,1.48vw,1.5rem); line-height: 1.48; letter-spacing: -.02em; margin: clamp(24px,2.6vw,48px) 0 clamp(28px,2.9vw,54px) }
 .hero .button { background: white; color: var(--stage); padding-inline: 28px }
-.slider,.scenery,.scenery img,.scenery::after { position: absolute; inset: 0; width: 100%; height: 100% }
-.scenery { touch-action: pan-y pinch-zoom; user-select: none }
-.scenery img { pointer-events: none; width: 78%; left: auto; top: 8%; object-position: 45% top; mask-image: linear-gradient(90deg,transparent,#000 36%),linear-gradient(transparent,#000 9%); mask-composite: intersect }
-.scenery::after { content: ""; background: linear-gradient(0deg,#0e0815e8,transparent 29%,transparent 77%,#1009159e), linear-gradient(90deg,#0d091286,transparent 74%) }
+.slider,.scenery,.frame,.scenery::after { position: absolute; inset: 0 }
+.frame { background: #160c1b; pointer-events: none; overflow: hidden }
+.scenery { touch-action: pan-y pinch-zoom }
+.scenery img {
+  position: absolute; right: 0; top: 50%; translate: 0 -49%; width: 64%;
+  max-height: 86%; object-fit: contain; object-position: right;
+  mask-image: linear-gradient(90deg,transparent,#000 22%),linear-gradient(transparent,#000 5%,#000 98%,transparent);
+  mask-composite: intersect;
+}
+.scenery img:not([data-scene]),.scenery img[data-scene="0"] {
+  width: 79%; max-height: 100%; translate: 0 -46%;
+  mask-image: linear-gradient(90deg,transparent,#000 34%),linear-gradient(transparent,#000 7%,#000 78%,transparent);
+}
+.scenery img[data-scene="2"] { width: 76%; max-height: 114%; translate: 0 -51%; mask-image: linear-gradient(90deg,transparent,#000 24%),linear-gradient(transparent,#000 12%,#000 82%,transparent) }
+.scenery img[data-scene="3"] { width: 61% }
+.scenery::after { content: ""; background: linear-gradient(0deg,#0e0815e8,transparent 23%,transparent 80%,#1009159e), linear-gradient(90deg,#0d091264,transparent 70%) }
+.scene-feedback { position: absolute; right: var(--gutter); bottom: calc(3.6vh + 58px); font-size: .88rem }
+.scene-feedback:has(.scene-status:empty),.photo-feedback:has(p:empty) { display:none }
+.scene-feedback,.photo-feedback { padding: 4px 14px; color: white; background: #100e15db; border-radius: var(--radius) }
+.scene-retry,.album-retry,.retry { color: var(--lilac); text-decoration: underline; text-underline-offset: .25em; min-height: 44px }
+.scene-retry { margin-left: .5em }
+.enlarge[aria-disabled=true] { cursor: progress }
 .slides,.watch { position: absolute; bottom: clamp(22px,3.6vh,52px); display: flex; align-items: center; gap: 14px; font-size: .96rem; font-weight: 550; min-height: 46px }
 .watch { left: var(--gutter); gap: 10px }
 .watch svg { transform: rotate(90deg); transition: transform var(--switch) var(--ease) }
@@ -142,7 +164,7 @@ details p { padding: 0 0 20px }
 .prev svg,.lightbox-prev svg { transform: rotate(180deg) }
 .position { display: grid; place-items: center; width: clamp(100px,10vw,190px); position: relative }
 .position i { height: 2px; width: 100%; background: #ffffff55; pointer-events: none }
-.position i::after { content: ""; display: block; width: 20%; height: 100%; background: white; transform: translateX(var(--offset,0%)); transition: transform var(--switch) var(--ease) }
+.position i::after { content: ""; display: block; width: 25%; height: 100%; background: white; transform: translateX(var(--offset,0%)); transition: transform var(--switch) var(--ease) }
 .position input[type="range"] { opacity: 0; position: absolute; padding: 0; margin: 0; width: 100%; height: 44px; cursor: ew-resize; touch-action: pan-y }
 .position:has(:focus-visible) { outline: 2px solid white; outline-offset: 10px }
 
@@ -153,8 +175,8 @@ details p { padding: 0 0 20px }
 .about-text,.director-statement,.person-quote { max-width: 68ch; color: #474151 }
 .about-text p+p,.director-statement p,.director-statement ul { margin-top: 16px }
 .intro-copy a { margin-top: 18px }
-.class-photo { align-self: stretch; display: flex; flex-direction: column }
-.class-photo img { flex: 1; min-height: 0; height: 0; object-position: 54% center }
+.class-photo { align-self: center }
+.class-photo img { aspect-ratio: 1040/693; object-fit: contain }
 .class-photo figcaption { display: flex; justify-content: space-between; align-items: center; padding-top: 4px; font-size: .9rem; color: var(--muted) }
 .class-photo a { display: flex; align-items: center; min-height: 44px; color: var(--purple) }
 .disciplines { grid-column: 1/-1; margin-top: 40px; padding-block: 12px; border-block: 1px solid var(--line); font-size: clamp(1.05rem,1.5vw,1.4rem) }
@@ -183,21 +205,21 @@ details p { padding: 0 0 20px }
 .work,.album-card { text-align: left; min-width: 0; overflow: hidden; display: block }
 .work { grid-column: span 4 }
 .work:first-child { grid-column: span 8 }
-.work img { aspect-ratio: 1.5 }
-.work.tall img { aspect-ratio: .75; object-position: center 22% }
+.work img { aspect-ratio: 3/2; object-fit: contain; background: #0a0910 }
+.work.tall img { aspect-ratio: 4/5 }
 .work span,.album-card span { position: relative; display: block; font: 550 clamp(1.15rem,1.6vw,1.7rem)/1.35 var(--body); padding-top: 16px; background: var(--stage) }
 .work:first-child span { font-size: clamp(1.5rem,2.5vw,2.8rem) }
 .work b,.album-card b { font-weight: 550 }
 .album-grid,.album-photos { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 34px 22px; align-items: start }
 .album-card span { background: var(--paper); font-size: clamp(1.05rem,1.38vw,1.55rem) }
-.album-card img,.album-photo img { aspect-ratio: 1.5 }
-.album-card img,.work img,.person-photo img,.album-photo img { transition: transform 360ms var(--ease) }
+.album-card img,.album-photo img { aspect-ratio: 3/2; object-fit: contain; background: var(--stage) }
+.album-card img,.work img,.album-photo img { outline: 2px solid transparent; outline-offset: -2px; transition: outline-color var(--fast) }
 .video { display: grid; grid-template-columns: 30% 1fr; align-items: center; gap: var(--gap) }
 .video h2 { font-size: clamp(2.4rem,4.6vw,5rem) }
 .video-frame { position: relative; aspect-ratio: 16/9; display: grid; place-items: center }
 .video-frame img,.video-frame iframe { border: none; position: absolute; width: 100%; height: 100%; inset: 0 }
-.video-frame img { opacity: .8 }
-.play { position: relative; background: var(--paper); color: var(--stage); width: clamp(64px,6vw,90px); height: auto; aspect-ratio: 1 }
+.video-frame img { object-fit: contain; background: #080910 }
+.play { position: absolute; left: 3%; bottom: 5%; background: var(--paper); color: var(--stage); width: clamp(46px,4.6vw,76px); height: auto; aspect-ratio: 1 }
 .play svg { width: 32%; height: auto; aspect-ratio: 1 }
 .video-caption { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; justify-content: space-between; padding-top: 16px; font-size: .92rem }
 .video-caption a,.player-status { color: var(--lilac) }
@@ -228,28 +250,55 @@ details p { padding: 0 0 20px }
 
 
 /* Booking */
+.contact { grid-template-rows: auto 1fr }
+.contact-intro a,.contact-shortcut,.cloud a,.manual-privacy a { color: var(--purple); text-decoration: underline; text-underline-offset: .25em; text-decoration-thickness: 1px }
+.contact-shortcut { display: none }
 .contact h2 { max-width: 11ch; font-size: clamp(2.4rem,4.35vw,4.8rem) }
 .contact-copy > p { margin-top: 22px; max-width: 425px; color: var(--muted) }
 .contact-person,.social-channels { margin: 32px 0 16px }
 .contact-person span,.social-channels span,.contact-links small { display: block; font-size: .9rem; color: var(--muted) }
 .contact-links a,.social-channels div { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; justify-content: space-between; padding-block: 14px; border-top: 1px solid var(--line); overflow-wrap: anywhere }
 .social-channels div { border: 0; justify-content: start; gap: 8px 22px }
+.social-channels a { display: inline-flex; align-items: center; min-height: 44px }
 .studio-phone { font-size: 1.3rem; font-weight: 700 }
-.signup { background: white; min-width: 0; padding: 0 clamp(16px,2.5vw,42px) 26px; border-top: 1px solid var(--line) }
-.manual-mode,.cloud a { text-decoration: underline; text-underline-offset: .25em; color: var(--purple) }
-.manual-mode { font-weight: 700; padding-block: 20px; width: 100%; border-bottom: 1px solid var(--line) }
-.cloud { text-align: center; font-size: .9rem }
-.cloud p { margin-top: 16px }
-.open-form { display: inline-flex; min-height: 44px; align-items: center }
-.cloud iframe { display: block; border: 0; width: 100%; height: 720px; margin: 0 auto; color-scheme: light }
-.form { padding-block: 22px }
+.signup { grid-area: 1/2/3/3; min-width: 0; container-type: inline-size; background-color: white }
+.cloud { font-size: .92rem }
+.cloud p { display: flex; flex-wrap: wrap; gap: 0 18px; margin-bottom: 12px }
+.cloud a,.manual-privacy a { display: inline-flex; align-items: center; min-height: 44px }
+.cloud .open-form { font-weight: 700 }
+.open-form::after { content: "↗"; margin-left: .4em }
+.signup .cloud iframe { display: block; width: 100%; height: 700px; border: 0; color-scheme: light }
+@container (max-width: 560px) { .signup .cloud iframe { height: 760px } }
+@container (max-width: 414px) { .signup .cloud iframe { height: 810px } }
+@container (max-width: 332px) { .signup .cloud iframe { height: 880px } }
+.manual-mode { display: flex; align-items: center; justify-content: space-between; gap: 16px; width: 100%; padding: 18px 4px 18px 0; font-weight: 650; color: var(--ink); text-align: left; border-block: 1px solid var(--line); scroll-margin-bottom: min(30vh, 185px) }
+.manual-mode::after { content: ""; flex: none; width: 10px; height: 10px; border: solid var(--purple); border-width: 0 2px 2px 0; transform: translateY(-2px) rotate(45deg) }
+.manual-mode[aria-expanded="true"]::after { transform: translateY(3px) rotate(225deg) }
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.quiet) .manual-mode::after { transition: transform var(--switch) var(--ease) }
+}
+@media (max-width: 760px) {
+  .contact-shortcut { display: inline-flex; align-items: center; min-height: 44px; margin-top: 6px }
+  .contact .signup { margin: 20px 0 0; padding: 0 }
+}
+.form { padding-block: 24px }
+.form label,.form :is(input,textarea):focus { scroll-margin-block: calc(var(--bar) + 18px) 24px }
+.form label small.note-warning { display: block; margin: 6px 0 8px; font-size: .9rem }
+.agreement:not([hidden]) + .manual-privacy { display: none }
+.manual-privacy { font-size: .92rem; margin-top: 8px }
+.manual-privacy a { min-height: 44px }
+.application-dialog textarea,.form input,.form textarea { -webkit-user-select: text; user-select: text }
 legend { margin-bottom: 12px }
 .form label { display: block; font-size: .95rem; font-weight: 650; margin-top: 18px }
 .form label small { color: var(--muted); margin-left: 4px; font-weight: 500 }
 .form-row,.application-actions { display: grid; grid-template-columns: 1.3fr 1fr; gap: 16px }
+@container (max-width: 460px) { .form-row { display: block } }
 input:not([type="checkbox"],[type="range"]),textarea { display: block; width: 100%; padding: 12px 14px; margin-top: 6px; resize: vertical; font: 500 1rem/1.5 var(--body); border-radius: var(--radius); border: 1px solid #84798e; background: white; color: var(--ink) }
 ::placeholder { color: var(--muted) }
 .form .agreement { display: flex; align-items: start; gap: 12px; font-size: .9rem; font-weight: 500 }
+.form .agreement { flex-wrap: wrap }
+.agreement span:not(.field-error) { flex: 1 }
+.agreement .field-error { flex-basis: 100% }
 .agreement input { width: 21px; height: 21px; margin: 2px 0; flex: none; accent-color: var(--purple) }
 .mode-note:not(:empty),.required-note,.copy-status:not(:empty) { font-size: .92rem; margin-top: 14px; color: var(--muted) }
 .field-error,#form-status:not(:empty) { display: block; margin-top: 8px; background: var(--error-bg); color: var(--error); padding: 6px 10px; font-size: .92rem }
@@ -258,8 +307,10 @@ input:not([type="checkbox"],[type="range"]),textarea { display: block; width: 10
 [aria-invalid="true"] { border-color: var(--error) !important }
 .submit,.manual { width: 100%; margin-top: 22px }
 .manual { color: var(--purple); min-height: 44px }
+.form .submit { margin-top: 12px }
 .submit:disabled { cursor: progress; opacity: .85 }
 .submit:disabled::before { content: ""; border: 2px solid currentColor; border-top-color: transparent; border-radius: 50%; width: 16px; height: 16px; animation: spin 1s linear infinite }
+
 body > footer { border-top: 1px solid var(--line); padding: 46px var(--gutter); display: flex; flex-wrap: wrap; align-items: start; gap: 26px; justify-content: space-between; font-size: .85rem }
 body > footer div { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 20px }
 body > footer a { display: inline-flex; min-height: 32px }
@@ -293,7 +344,17 @@ dialog h3 { margin-bottom: 20px }
 .album-head h2 { font-size: clamp(1.4rem,3vw,2.6rem); overflow-wrap: anywhere }
 .album-head .modal-close { top: 50%; translate: 0 -50% }
 .album-photos { gap: 12px; padding: 6px var(--inset) var(--inset) }
-.album-photo { overflow: hidden; background: #231e2f }
+.album-status:not(:empty) { margin: 20px var(--inset) }
+.album-retry { margin: 0 var(--inset) 28px }
+.album-shell { min-height: min(78dvh,740px) }
+.album-photo { overflow: hidden; background: #211e28; position: relative; align-self: stretch }
+.album-photo:not(.ready)::after { content: "Загрузка…"; position: absolute; inset: 0; display: grid; place-items: center; color: white; font-size: .88rem; background: #211e28 }
+.album-photo.unavailable::after { content: "Открыть фото" }
+.album-photo img { height: 100%; background: #15121c; aspect-ratio: 3/2 }
+.album-photo.portrait img { aspect-ratio: 4/5 }
+.photo-feedback { position: absolute; z-index: 1; bottom: 16px; left: 50%; translate: -50%; width: max-content; max-width: 90%; text-align: center }
+.lightbox-media .frame { background: #0a0910 }
+.lightbox-stage .photo-feedback .retry { font-size: 1rem }
 .album-photo:active,.album-card:active,.work:active { transform: none }
 .album-photo img { display: block; object-fit: contain }
 .lightbox { width: 100%; height: 100%; max-width: 100%; max-height: 100%; border-radius: 0; background: #0a0910; overflow: clip }
@@ -333,54 +394,35 @@ dialog h3 { margin-bottom: 20px }
   .button:hover { background: var(--hover) }
   .button:hover svg { transform: translateX(3px) }
   .round:hover,.modal-close:hover { background: var(--lilac); color: var(--stage); border-color: var(--lilac) }
-  :is(.album-card,.work,.person-photo,.album-photo):hover img { transform: scale(1.03) }
+  :is(.album-card,.work,.album-photo):hover img { outline-color: var(--lilac) }
   .projects .text-link:hover,.video-caption a:hover { color: white }
   .work:hover,body > footer a:hover { color: var(--lilac) }
 }
 @keyframes shade { from { opacity: 0 } }
-@keyframes unfold { from { opacity: 0; transform: translateY(12px) scale(.99) } }
 @keyframes spin { to { transform: rotate(1turn) } }
-@keyframes appear { from { opacity: .35; transform: translateY(14px) } }
-@keyframes slide-in { from { transform: translateX(100%) } }
-@keyframes settle { from { transform: scale(1.03) } }
+@keyframes appear { from { opacity: 0; translate: 0 9px } }
 @media (prefers-reduced-motion: no-preference) {
   html:not(.quiet) { scroll-behavior: smooth }
-  html:not(.quiet) :is(.bar > *, .nav a, .watch, .slides > *, .stop:not([hidden]), .play:not([hidden]),
-    .album-photo .ready, .form:not([hidden]) label, .form:not([hidden]) .submit,
-    .application-dialog[open] .application-actions > *, .lightbox[open] .round, .lightbox[open] .lightbox-meta) {
-    animation: shade 360ms ease-out backwards;
-  }
-  html:not(.quiet) .scenery img:not(.frame) { animation: settle 650ms var(--ease) }
-  html:not(.quiet) :is(.hero h1 span,.hero-lead,.hero-actions,.drawer[open] nav a) {
-    animation: appear var(--enter) var(--ease) backwards;
+  html:not(.quiet) :is(.bar, .watch, .slides, .stop, .play, .album-photo.ready img) { animation: shade 230ms ease-out }
+  html:not(.quiet) :is(.hero h1, .hero-lead, .hero-actions, .form:not([hidden]), .field-error, #form-status:not(:empty)) {
+    animation: appear 310ms var(--ease) backwards;
     animation-delay: var(--delay,0ms);
   }
-  .hero h1 span:nth-child(2) { --delay: 50ms }
-  .hero-lead { --delay: 90ms }
-  .hero-actions { --delay: 130ms }
-  .drawer nav a:nth-child(n+3) { --delay: 55ms }
-  .drawer nav a:nth-child(n+6) { --delay: 110ms }
-  html:not(.quiet) dialog[open]::backdrop { animation: shade var(--switch) var(--ease); transition: opacity 300ms cubic-bezier(.36,0,.27,1) }
-  html:not(.quiet) dialog.leaving::backdrop { opacity: 0 }
-  @supports (interpolate-size: allow-keywords) {
-    html:not(.quiet) details:not(.visit .more)::details-content {
-      interpolate-size: allow-keywords;
-      overflow: clip;
-      block-size: 0;
-      opacity: 0;
-      transition: block-size 360ms cubic-bezier(.38,0,.28,1), opacity 320ms ease, content-visibility 360ms allow-discrete;
-    }
-    html:not(.quiet) details[open]:not(.visit .more)::details-content { block-size: auto; opacity: 1 }
+  .hero-lead { --delay: 55ms }
+  .hero-actions { --delay: 100ms }
+  /* Native focus and the top layer track open, even when exits overlap. */
+  html:not(.quiet) dialog,html:not(.quiet) dialog::backdrop {
+    transition: opacity 190ms ease, translate 190ms var(--ease), display 190ms allow-discrete, overlay 190ms allow-discrete;
   }
-  html:not(.quiet) .enter:is(.director-photo,.class-photo,.work,.person) img { animation: settle 620ms var(--ease) }
-
-  html:not(.quiet) .form:not([hidden]) { animation: appear var(--switch) var(--ease) }
-
-  html:not(.quiet) .enter { animation: appear var(--enter) var(--ease) backwards; animation-delay: var(--delay,0ms) }
-  html:not(.quiet) dialog[open]:not(.lightbox) { animation: unfold 300ms var(--ease) }
-  html:not(.quiet) .lightbox[open] { animation: shade 180ms ease-out }
-  html:not(.quiet) dialog.drawer[open] { animation: slide-in var(--switch) var(--ease) }
-  html:not(.quiet) :is(.field-error,#form-status:not(:empty)) { animation: appear var(--fast) var(--ease) }
+  dialog:not([open]),dialog:not([open])::backdrop { opacity: 0; pointer-events: none }
+  dialog:not([open]) { translate: 0 8px }
+  dialog.lightbox:not([open]) { translate: none }
+  dialog.drawer:not([open]) { translate: 100% 0 }
+  @starting-style {
+    dialog[open],dialog[open]::backdrop { opacity: 0 }
+    dialog[open]:not(.lightbox) { translate: 0 8px }
+    dialog.drawer[open] { translate: 100% 0 }
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   *,*::before,*::after { transition: none !important; animation: none !important }
@@ -388,8 +430,7 @@ dialog h3 { margin-bottom: 20px }
 .quiet *,.quiet *::before,.quiet *::after { transition: none; animation: none }
 @media (max-width: 1170px) {
   .hero h1 { font-size: 8.3vw }
-  .scenery img { width: 84%; object-position: 30% center }
-  .nav { gap: 24px }
+  .nav,.bar { gap: 14px }
   .contact,.director,.intro { column-gap: 5% }
   .visit-facts { grid-template-columns: repeat(2,1fr) }
   .album-grid { gap: 26px 16px }
@@ -398,7 +439,6 @@ dialog h3 { margin-bottom: 20px }
 @media (max-width: 1050px) {
   .nav { display: none }
   .bar .brand { margin-right: auto }
-  .scrolled .nav-cta { display: flex }
   .hero { min-height: clamp(580px,78svh,740px) }
   .hero h1 { font-size: 8.8vw }
   .award-list article { grid-template-columns: minmax(0,1.3fr) minmax(0,1fr) minmax(0,.8fr); overflow-wrap: anywhere }
@@ -407,12 +447,10 @@ dialog h3 { margin-bottom: 20px }
   .album-photos { grid-template-columns: repeat(3,1fr) }
   .intro,.director { grid-template-columns: 1fr 1fr }
   .intro .class-photo { align-self: center }
-  .class-photo img { height: auto; aspect-ratio: .83 }
   .album-grid { grid-template-columns: repeat(2,minmax(0,1fr)) }
   .director h2 { font-size: 2.1rem }
 }
 @media (min-width: 761px) and (max-width: 930px) {
-  .scenery img { width: 82%; height: 83%; top: 13%; object-position: 45% top; mask-image: linear-gradient(90deg,transparent,#000 38%),linear-gradient(transparent,#000 8%,#000 78%,transparent) }
   .hero-lead { max-width: 39vw }
 }
 @media (max-width: 760px) {
@@ -423,8 +461,20 @@ dialog h3 { margin-bottom: 20px }
   .menu-btn svg { width: 26px }
   .bar { gap: 16px }
   .hero { min-height: auto; align-items: end; padding: clamp(298px,87vw,490px) 0 102px }
-  .scenery img { width: 100%; height: clamp(358px,102vw,600px); mask-image: linear-gradient(transparent,#000 17%,#000 64%,transparent 98%); object-position: 60% center; top: 48px; mask-composite: add }
-  .scenery::after { background: linear-gradient(0deg,#100e15,transparent 65%,transparent 84%,#100a19ae) }
+  .scenery .frame img {
+    width: 100%; height: auto; top: 66px; max-height: 420px; object-position: center; translate: 0;
+    mask-image: linear-gradient(transparent,#000 6%,#000 97%,transparent); mask-composite: add;
+  }
+  .scenery .frame img:is(:not([data-scene]),[data-scene="0"],[data-scene="2"]) {
+    width: 137%; right: -17%; top: 48px; max-height: 560px;
+    mask-image: linear-gradient(transparent,#000 6%,#000 71%,transparent 98%);
+  }
+  .scenery .frame img[data-scene="2"] { width: 149%; right: -29%; top: 10px; mask-image: linear-gradient(transparent,#000 26%,#000 80%,transparent) }
+  .scenery::after { background: linear-gradient(0deg,#100e15,transparent 56%,transparent 86%,#100a19a1) }
+  .scene-feedback { bottom: 73px }
+  .scene-retry { min-height: 36px }
+  .enlarge { line-height: 1.3 }
+  .hero-copy { max-width: calc(100% - var(--gutter)*2) }
   .hero h1 { font-size: min(15vw,5.75rem); line-height: 1.01 }
   .hero-lead { font-size: clamp(1rem,4.4vw,1.25rem); margin: 18px 0 24px }
   .hero .button { min-height: 50px; font-size: .94rem; padding-inline: 20px }
@@ -438,7 +488,6 @@ dialog h3 { margin-bottom: 20px }
   .section-head p { width: auto; font-size: .95rem }
   .section-mark { margin-bottom: 12px }
   .class-photo { margin-top: 24px }
-  .class-photo img { flex: auto; aspect-ratio: 1.48 }
   .director h2,h2,.contact h2,.video h2 { font-size: clamp(2rem,9vw,3.25rem); overflow-wrap: anywhere }
   .disciplines { margin-top: 32px; padding-block: 18px; font-size: 1.05rem }
   .director-photo { margin-bottom: 28px }
@@ -446,16 +495,14 @@ dialog h3 { margin-bottom: 20px }
   .person h3 { font-size: 1.65rem }
   .gallery,.album-grid { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 22px 14px }
   .gallery .work { grid-column: span 1 }
-  .gallery .work:first-child,.gallery .work:nth-child(6) { grid-column: span 2 }
-  .work img,.work.tall img { aspect-ratio: 1 }
-  .work:first-child img,.work:nth-child(6) img { aspect-ratio: 1.5 }
+  .gallery .work:first-child,.gallery .work:nth-child(5),.gallery .work:nth-child(6) { grid-column: span 2 }
+  .gallery .tall { grid-row: span 2 }
+  .gallery .wide img { aspect-ratio: 5/4 }
   .work span,.album-card span { font-size: 1rem; padding-top: 12px; overflow-wrap: anywhere }
-  .album-card img { aspect-ratio: 1.6 }
   .album-card span { font-size: .92rem; padding-top: 7px }
   .album-grid { gap: 16px 10px }
-  .director-photo img,.person-photo img { aspect-ratio: 1.25; max-height: 325px }
-  .signup { margin-top: 32px }
-  .cloud iframe { height: 880px }
+  .director-photo img,.person-photo img { aspect-ratio: 1; max-width: 430px }
+  .person:last-child img { aspect-ratio: 4/5 }
   .award-list article { display: flex; flex-direction: column; align-items: start; padding: 20px 0 }
   .award-list p { font-size: .9rem }
   .reviews-grid,.review,.faq h3 { margin-bottom: 24px }
@@ -467,11 +514,10 @@ dialog h3 { margin-bottom: 20px }
   body > footer { display: grid }
   .album-head { padding-block: 14px; padding-right: 64px }
   .album-head .modal-close { right: 12px }
-  .album-photos { grid-template-columns: repeat(3,minmax(0,1fr)); gap: 5px }
+  .album-photos { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 7px }
   .album-dialog { --inset: 10px; width: 96vw; max-width: 96vw }
   .album-head { min-height: 60px; align-items: center }
   .album-head h2 { font-size: 1.16rem }
-  .album-photo img { aspect-ratio: 1.35; object-fit: cover }
   .lightbox-stage { grid-template-columns: 1fr 1fr; grid-template-rows: minmax(0,1fr) auto auto; padding: 66px 0 17px; gap: 10px }
   .lightbox-media { grid-area: 1/1/2/-1 }
   .lightbox-meta { grid-area: 2/1/3/-1; font-size: .9rem; padding: 0 5vw }
@@ -487,7 +533,6 @@ dialog h3 { margin-bottom: 20px }
   .visit-fact span { margin-bottom: 6px }
   .drawer .brand { font-size: 1rem }
   .drawer .button { padding-inline: 12px }
-  .signup { margin-inline: calc(-1 * var(--gutter)); padding-inline: 12px }
 }
 @media (max-width: 370px) {
   .nav-cta { font-size: .84rem }
@@ -498,7 +543,9 @@ dialog h3 { margin-bottom: 20px }
   .work span { font-size: .92rem }
 }
 /* Keep the disclosure anchored while its rows expand. */
-html:has(.visit .more[open]),html:has(dialog[open]) { overflow-anchor: none }
+.fold { display: flow-root }
+details[data-fold] > .fold { overflow: clip }
+html:has(details[data-fold]) { overflow-anchor: none }
 .visit .more { scroll-margin-top: calc(var(--bar) + 10px) }
 .visit .more > summary { touch-action: manipulation }
 .visit .more .reviews-grid { margin: 0; padding-block: 20px; display: grid }

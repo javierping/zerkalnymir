@@ -6,8 +6,16 @@ const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 const light = navigator.connection?.saveData || navigator.deviceMemory <= 2 || navigator.hardwareConcurrency <= 2;
 document.documentElement.classList.toggle("quiet", light);
 const motion = () => !reduced.matches && !light && !document.hidden && !!Element.prototype.animate;
-reduced.addEventListener("change", () => {
-  if (reduced.matches) document.getAnimations().forEach(animation => animation.cancel());
+function settleMotion() {
+  if (motion()) return;
+  for (const effect of document.getAnimations?.() || []) {
+    if (Number.isFinite(effect.effect?.getComputedTiming().endTime)) effect.finish();
+  }
+}
+reduced.addEventListener("change", settleMotion);
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) settleMotion();
+  else onScroll();
 });
 
 // Preserve native links, history, focus restoration and scrolling.
@@ -23,31 +31,28 @@ burger.onclick = () => {
 drawer.addEventListener("close", () => burger.setAttribute("aria-expanded", "false"));
 drawer.addEventListener("click", event => {
   const link = event.target.closest("a");
-  if (!link || closing.has(drawer) || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-  if (!link.hash || !motion()) return drawer.close();
-  event.preventDefault();
-  dismiss(drawer).then(() => {
-    if (location.hash === link.hash) $(link.hash).scrollIntoView();
-    else location.hash = link.hash;
-  });
+  if (!link || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  // Close in the same event, then let the browser navigate normally.
+  drawer.close();
 });
 let ticking = false, activeSection;
 const sections = links.map(a => $(a.hash));
 const stageSections = all(".hero, .projects, .video, body > footer");
 const root = document.documentElement;
-const owners = {director:"about", team:"about", video:"archive", awards:"about", reviews:"visit", faq:"visit"};
+const owners = {director:"about", team:"about", video:"archive", reviews:"visit", faq:"visit"};
 function updateNav() {
   const edge = header.offsetHeight + 64;
   // Match the native thumb to the section alongside it, even after expanding a list.
   const progress = scrollY / Math.max(1, root.scrollHeight - innerHeight);
   const thumbY = Math.max(24, Math.min(innerHeight - 24, progress * innerHeight));
+  const bounds = new Map(sections.map(element => [element, element.getBoundingClientRect()]));
   const dark = stageSections.some(section => {
-    const rect = section.getBoundingClientRect();
+    const rect = bounds.get(section) || section.getBoundingClientRect();
     return rect.top <= thumbY && rect.bottom > thumbY;
   });
   let section = "";
   for (const element of sections) {
-    if (element.getBoundingClientRect().top <= edge) section = element.id;
+    if (bounds.get(element).top <= edge) section = element.id;
   }
   root.classList.toggle("on-stage", dark);
   header.classList.toggle("scrolled", scrollY > 24);
@@ -73,26 +78,124 @@ addEventListener("resize", onScroll);
 if (window.ResizeObserver) new ResizeObserver(onScroll).observe(document.body);
 updateNav();
 
-let observer;
+// Observe groups below the fold. A late observation must never dim visible text.
 if (motion() && window.IntersectionObserver) {
-  observer = new IntersectionObserver(entries => {
-    for (const {target, isIntersecting} of entries) {
+  const entrances = new IntersectionObserver(entries => {
+    for (const {target, isIntersecting, boundingClientRect} of entries) {
       if (!isIntersecting) continue;
-      observer.unobserve(target);
-      if (!motion()) continue;
-      target.classList.add("enter");
-      target.addEventListener("animationend", () => target.classList.remove("enter"), {once: true});
+      entrances.unobserve(target);
+      if (motion() && boundingClientRect.top >= innerHeight) {
+        target.animate([{opacity:0, translate:"0 9px"}, {opacity:1, translate:"none"}],
+          {duration:300, easing:"cubic-bezier(.2,.72,.24,1)"});
+      }
     }
-  }, {rootMargin: "0px 0px 32px"});
-  const entrances = [
-    ".reveal", ".disciplines", ".award-list article", ".more > summary", ".visit > .button",
-    ".faq h3", ".faq details", ".contact-copy > *:not(.contact-links)", ".contact-links a",
-    ".manual-mode", ".cloud iframe", "body > footer > *", "body > footer div a"
-  ];
-  all(entrances.join(",")).forEach((el, i) => {
-    if (el.matches(".work,.review,.person")) el.style.setProperty("--delay", (i % 3) * 55 + "ms");
-    observer.observe(el);
+  }, {rootMargin:"0px 0px 60px"});
+  const groups = ".section-head, .intro-copy, .class-photo, .director-copy, .director-photo, .person, .work, .album-card, .visit-facts, .reviews-grid, .faq, .contact-intro, .contact-details, .video-player";
+  all(groups).filter(el => !el.closest("details") && el.getBoundingClientRect().top > innerHeight)
+    .forEach(el => entrances.observe(el));
+}
+
+// Native close releases focus and modality immediately. CSS handles the short
+// visual exit separately, so a second Escape always reaches the parent dialog.
+all("dialog").forEach(dialog => {
+  $(".modal-close", dialog).onclick = () => dialog.close();
+  dialog.addEventListener("click", event => {
+    if (event.target !== dialog || !dialog.open) return;
+    const rect = dialog.getBoundingClientRect();
+    if (event.clientX < rect.left || event.clientX > rect.right ||
+        event.clientY < rect.top || event.clientY > rect.bottom) dialog.close();
   });
+});
+
+// Each viewer has one pending request. Never publish metadata for an image
+// until its pixels are ready. Keep the opaque base until the fade completes.
+function viewer(surface, status, retry, commit) {
+  let items = [], current = -1, pending = -1, failed = -1, generation = 0;
+  let fade, hint;
+  function setStatus(message = "", error = false) {
+    clearTimeout(hint);
+    status.textContent = message;
+    retry.hidden = !error;
+    if (surface === stage) enlarge.setAttribute("aria-disabled", String(pending >= 0));
+    surface.setAttribute("aria-busy", String(pending >= 0));
+  }
+  function display(image) {
+    fade?.finish();
+    all(".frame.retiring", surface).forEach(el => el.remove());
+    const previous = $(".frame", surface);
+    const layer = document.createElement("div");
+    layer.className = "frame";
+    layer.append(image);
+    surface.append(layer);
+    if (!motion() || !previous?.firstElementChild.naturalWidth) {
+      previous?.remove();
+      return;
+    }
+    previous.classList.add("retiring");
+    previous.setAttribute("aria-hidden", "true");
+    previous.firstElementChild.className = "retiring";
+    fade = layer.animate([{opacity:0}, {opacity:1}], {duration:240, easing:"ease-out"});
+    fade.onfinish = fade.oncancel = () => previous.remove();
+  }
+  async function load(index) {
+    if (!items.length) return;
+    const id = ++generation;
+    index = (index + items.length) % items.length;
+    failed = -1;
+    pending = index === current ? -1 : index;
+    setStatus();
+    if (pending < 0) return;
+    hint = setTimeout(() => setStatus("Открываем фото…"), 160);
+    const item = items[index];
+    const image = new Image();
+    image.draggable = false;
+    image.alt = item.alt;
+    image.dataset.scene = index;
+    try {
+      if (image.decode) {
+        image.src = item.src;
+        await image.decode();
+      } else {
+        await new Promise((resolve, reject) => {
+          image.onload = resolve;
+          image.onerror = reject;
+          image.src = item.src;
+        });
+      }
+    } catch {
+      if (id !== generation) return;
+      failed = index;
+      pending = -1;
+      setStatus("Фото недоступно", true);
+      return;
+    }
+    if (id !== generation) return;
+    current = index;
+    pending = -1;
+    display(image);
+    commit(item, index, items.length);
+    setStatus();
+  }
+  retry.onclick = () => load(failed);
+  return {
+    load,
+    step: delta => load((pending >= 0 ? pending : current >= 0 ? current : failed) + delta),
+    get current() { return current; },
+    stop() { generation++; pending = -1; clearTimeout(hint); },
+    get busy() { return pending >= 0; },
+    reset(list = [], index = -1) {
+      generation++;
+      items = list;
+      current = index;
+      pending = failed = -1;
+      setStatus();
+      if (index >= 0) commit(list[index], index, list.length);
+      else {
+        fade?.cancel();
+        all(".frame", surface).forEach(el => el.remove());
+      }
+    }
+  };
 }
 
 const works = all(".work");
@@ -104,224 +207,76 @@ const scenes = [
   {src: $("img", stage).getAttribute("src"), title: $(".scene-name").textContent, alt: $("img", stage).alt},
   performances[4],
   {src: "gallery/full/дневник важных дат/DSC_7032.webp", title: "«Дневник важных дат»", alt: "Прыжок в красном свете"},
-  performances[0],
-  {src: "gallery/full/тайна глваной игрушки/Зеркальный Мир '24-288.webp", title: "«Тайна главной игрушки»", alt: "Дуэт в зелёных костюмах"}
+  {src: "gallery/full/тайна глваной игрушки/Зеркальный Мир '24-288.webp", title: "«Тайна главной игрушки»", alt: "Танцовщица в зелёном костюме в глубоком прогибе"}
 ];
-let sceneIndex = 0, requested = 0, version = 0;
-all("[hidden]", slider).forEach(item => item.hidden = false);
-function changeScene(step) {
-  requested = (requested + step + scenes.length) % scenes.length;
-  scrub.value = requested + 1;
-  scrub.setAttribute("aria-valuetext", (requested + 1) + " из " + scenes.length + ", " + scenes[requested].title);
-  $(".position i").style.setProperty("--offset", requested * 100 + "%");
-  const item = scenes[requested], id = ++version;
-  const img = new Image();
-  img.draggable = false;
-  img.alt = item.alt;
-  img.onload = () => {
-    if (version !== id) return;
-    sceneIndex = requested;
-    const previous = stage.lastElementChild;
-    img.className = "frame";
-    stage.replaceChildren(previous, img);
-    if (motion()) {
-      // Both layers carry a mask. Fade the old one all the way out before removing it.
-      const initial = getComputedStyle(previous).opacity;
-      previous.getAnimations().forEach(animation => animation.cancel());
-      previous.animate([{opacity:initial}, {opacity:0}], {duration:490, fill:"forwards"});
-      const transition = img.animate([{opacity: 0, transform: "scale(1.035)"}, {opacity: 1, transform: "scale(1)"}],
-        {duration: 490, easing: "cubic-bezier(.2,.72,.24,1)"});
-      transition.onfinish = transition.oncancel = () => previous.remove();
-    } else previous.remove();
-    const caption = $(".scene-name");
-    caption.textContent = item.title;
-    if (motion()) caption.animate([{opacity:0,transform:"translateY(4px)"},{opacity:1,transform:"none"}], {duration:260});
-  };
-  img.onerror = () => {
-    if (version !== id) return;
-    $(".scene-name").textContent = "Фото недоступно";
-  };
-  img.src = item.src;
-}
-$(".prev").onclick = () => changeScene(-1);
-$(".next").onclick = () => changeScene(1);
-$(".enlarge").onclick = () => view(scenes, sceneIndex);
-scrub.oninput = () => changeScene(Number(scrub.value) - requested - 1);
-slider.onkeydown = event => {
-  if (event.target === scrub) return;
-  if (event.key === "ArrowRight") changeScene(1);
-  if (event.key === "ArrowLeft") changeScene(-1);
-};
-
-// Keep focus inside the modal during its exit. Native close restores the opener.
-const closing = new WeakMap();
-function dismiss(dialog) {
-  if (closing.has(dialog)) return closing.get(dialog);
-  if (!motion()) { dialog.close(); return Promise.resolve(); }
-  const {transform, opacity} = getComputedStyle(dialog);
-  const start = {transform, opacity};
-  const leaving = {opacity:0, transform:"translateY(12px) scale(.99)"};
-  if (dialog === box) {
-    sequence++;
-    clearTimeout(loadingHint);
-    const photo = $("img", media);
-    if (!photo.hidden && photo.naturalWidth) {
-      const {transform, opacity} = getComputedStyle(photo);
-      photo.getAnimations().forEach(animation => animation.cancel());
-      photo.animate([{transform, opacity}, thumbnailState(photo)], {
-        duration:280, easing:"cubic-bezier(.36,0,.27,1)", fill:"forwards"
-      });
-    }
-    leaving.transform = "none";
-  } else if (dialog === drawer) {
-    leaving.transform = "translateX(100%)";
-    leaving.opacity = 1;
-  }
-  dialog.classList.add("leaving");
-  const exit = dialog.animate([start, leaving], {
-    duration: 300, easing:"cubic-bezier(.36,0,.27,1)", fill:"forwards"
-  });
-  const finished = exit.finished.catch(() => {}).then(() => {
-    if (dialog.open) dialog.close();
-    exit.cancel();
-    dialog.classList.remove("leaving");
-    closing.delete(dialog);
-  });
-  closing.set(dialog, finished);
-  return finished;
-}
-all("dialog").forEach(dialog => {
-  $(".modal-close", dialog).onclick = () => dismiss(dialog);
-  dialog.addEventListener("cancel", event => {
-    if (!motion() || !event.cancelable) return;
-    event.preventDefault();
-    dismiss(dialog);
-  });
-  dialog.addEventListener("click", event => {
-    if (event.target !== dialog) return;
-    const rect = dialog.getBoundingClientRect();
-    if (event.clientX < rect.left || event.clientX > rect.right ||
-        event.clientY < rect.top || event.clientY > rect.bottom) dismiss(dialog);
-  });
+const enlarge = $(".enlarge");
+const hero = viewer(stage, $(".scene-status"), $(".scene-retry"), (item, index, count) => {
+  $(".scene-name").textContent = item.title;
+  scrub.value = index + 1;
+  scrub.setAttribute("aria-valuetext", (index + 1) + " из " + count + ", " + item.title);
+  $(".position i").style.setProperty("--offset", index * 100 + "%");
 });
+hero.reset(scenes, 0);
+all(".slides [hidden]", slider).forEach(item => item.hidden = false);
+$(".prev").onclick = () => hero.step(-1);
+$(".next").onclick = () => hero.step(1);
+enlarge.onclick = () => { if (!hero.busy) view(scenes, hero.current); };
+scrub.oninput = () => {
+  const index = Number(scrub.value) - 1;
+  scrub.value = hero.current + 1;
+  hero.load(index);
+};
+function arrowKeys(element, control) {
+  element.addEventListener("keydown", event => {
+    if (event.altKey || event.ctrlKey || event.metaKey) return;
+    if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
+      event.preventDefault();
+      control.step(event.key === "ArrowRight" ? 1 : -1);
+    }
+  });
+}
+arrowKeys(slider, hero);
 
 const box = $(".lightbox"), media = $(".lightbox-media"), album = $(".album-dialog");
-let pictures = [], current = 0, sequence = 0;
-let origin, openingIndex, loadingHint;
-function thumbnailState(image) {
-  // Only zoom back into the original thumbnail if it still represents this photo.
-  const tile = origin?.getBoundingClientRect();
-  if (current !== openingIndex || !tile?.width || tile.bottom < 0 || tile.top > innerHeight || origin === stage)
-    return {transform:"scale(.96)", opacity:.25};
-  const frame = media.getBoundingClientRect();
-  const dx = tile.x + tile.width / 2 - frame.x - frame.width / 2;
-  const dy = tile.y + tile.height / 2 - frame.y - frame.height / 2;
-  const scale = Math.min(tile.width / image.naturalWidth, tile.height / image.naturalHeight) /
-    Math.min(frame.width / image.naturalWidth, frame.height / image.naturalHeight);
-  return {transform: "translate(" + dx + "px," + dy + "px) scale(" + scale + ")", opacity:.65};
-}
-function showPhoto(index, opening = false) {
-  if (closing.has(box)) return;
-  const direction = index < current ? -1 : 1;
-  const id = ++sequence;
-  current = (index + pictures.length) % pictures.length;
-  const photo = pictures[current];
-  $(".lightbox-title").textContent = photo.title;
-  $(".lightbox-count").textContent = (current + 1) + " / " + pictures.length;
-  $(".retry").hidden = true;
-  clearTimeout(loadingHint);
-  $("p", media).textContent = "";
-  const old = $("img", media);
-  if (opening && origin?.naturalWidth) {
-    old.src = origin.currentSrc;
-    old.alt = photo.alt;
-    old.hidden = false;
-    if (motion()) old.animate([thumbnailState(origin), {opacity:1,transform:"none"}],
-      {duration:390, easing:"cubic-bezier(.2,.72,.24,1)"});
-  } else if (opening) old.hidden = true;
-  if (old.hidden || !old.naturalWidth) {
-    loadingHint = setTimeout(() => $("p", media).textContent = "Загружаем фото…", 350);
-  }
-  const image = new Image();
-  image.alt = photo.alt;
-  image.onload = () => {
-    if (sequence !== id) return;
-    clearTimeout(loadingHint);
-    $("p", media).textContent = "";
-    // Keep the zoom in progress when the full-resolution image replaces its preview.
-    if (opening && !old.hidden && old.naturalWidth) {
-      old.src = image.src;
-      preloadNeighbours();
-      return;
-    }
-    all("img.retiring", media).forEach(item => item.remove());
-    old.replaceWith(image);
-    if (motion()) {
-      if (!opening && !old.hidden && old.naturalWidth) {
-        const {transform,opacity} = getComputedStyle(old);
-        old.className = "retiring";
-        old.alt = "";
-        media.append(old);
-        old.getAnimations().forEach(animation => animation.cancel());
-        const fade = old.animate([{transform,opacity}, {transform,opacity:0}], {duration:220, fill:"forwards"});
-        fade.onfinish = fade.oncancel = () => old.remove();
-      }
-      const start = opening ? thumbnailState(image) : {opacity: .3, transform: "translateX(" + direction * 24 + "px)"};
-      image.animate([start, {opacity:1,transform:"none"}],
-        {duration:opening ? 390 : 230, easing:"cubic-bezier(.2,.72,.24,1)"});
-    }
-    preloadNeighbours();
-  };
-  image.onerror = () => {
-    if (id !== sequence) return;
-    clearTimeout(loadingHint);
-    old.hidden = true;
-    $("p", media).textContent = "Не удалось открыть фото";
-    $(".retry").hidden = false;
-  };
-  image.src = photo.src;
-}
-function preloadNeighbours() {
-  if (light || document.hidden) return;
-  for (const step of [-1, 1]) {
-    const other = new Image();
-    other.fetchPriority = "low";
-    other.src = pictures[(current + step + pictures.length) % pictures.length].src;
-  }
-}
-function view(list, i, thumbnail = stage) {
-  if (box.open || closing.has(album)) return;
-  origin = thumbnail;
-  openingIndex = i;
-  pictures = list;
-  box.showModal();
-  showPhoto(i, true);
-}
-box.addEventListener("close", () => {
-  if (box.open) return;
-  clearTimeout(loadingHint);
-  all("img.retiring", media).forEach(item => item.remove());
-  $("img", media).getAnimations().forEach(animation => animation.cancel());
-  origin = null;
-  sequence++;
-  pictures = [];
-  $("img", media).removeAttribute("src");
+const full = viewer(media, $("p", media), $(".retry"), (item, index, count) => {
+  $(".lightbox-title").textContent = item.title;
+  $(".lightbox-count").textContent = (index + 1) + " / " + count;
 });
-$(".retry").onclick = () => showPhoto(current);
-$(".lightbox-prev").onclick = () => showPhoto(current - 1);
-$(".lightbox-next").onclick = () => showPhoto(current + 1);
-box.onkeydown = event => {
-  if (event.key === "ArrowRight") showPhoto(current + 1);
-  if (event.key === "ArrowLeft") showPhoto(current - 1);
+function view(list, i) {
+  if (box.open) return;
+  full.reset(list);
+  $(".lightbox-title").textContent = $(".lightbox-count").textContent = "";
+  box.showModal();
+  full.load(i);
+}
+box.onclose = () => {
+  if (box.open) return;
+  // Leave the last frame in place during the native exit transition.
+  full.stop();
+  afterExit(box, () => full.reset());
 };
+$(".lightbox-prev").onclick = () => full.step(-1);
+$(".lightbox-next").onclick = () => full.step(1);
+arrowKeys(box, full);
+
 function swipe(surface, move) {
   let start;
   surface.addEventListener("pointerdown", e => {
-    if (!e.isPrimary || e.button !== 0 || e.target.closest("button")) return;
-    surface.setPointerCapture(e.pointerId);
+    start = null;
+    if (!e.isPrimary || e.button !== 0 || e.target.closest("button,a,input")) return;
     start = {id:e.pointerId, x:e.clientX, y:e.clientY};
   });
-  surface.addEventListener("lostpointercapture", () => start = null);
+  surface.addEventListener("pointermove", e => {
+    if (!start || e.pointerId !== start.id || start.captured) return;
+    const dx = Math.abs(start.x - e.clientX), dy = Math.abs(start.y - e.clientY);
+    if (Math.max(dx,dy) < 10) return;
+    if (dx <= dy * 1.4) { start = null; return; }
+    surface.setPointerCapture(e.pointerId);
+    start.captured = true;
+  });
+  for (const event of ["pointercancel","lostpointercapture","pointerleave"]) {
+    surface.addEventListener(event, () => { start = null; });
+  }
   surface.addEventListener("pointerup", e => {
     if (!start || e.pointerId !== start.id) return;
     const dx = start.x - e.clientX, dy = start.y - e.clientY;
@@ -329,152 +284,163 @@ function swipe(surface, move) {
     start = null;
   });
 }
-swipe(media, step => showPhoto(current + step));
-swipe(stage, changeScene);
-works.forEach((button, i) => button.onclick = () => view(performances, i, $("img", button)));
+swipe(media, full.step);
+swipe(stage, hero.step);
+works.forEach((button, i) => button.onclick = () => view(performances, i));
 
-const grid = $(".album-grid"), photos = $(".album-photos");
-function thumb(src, title, action) {
+function afterExit(dialog, cleanup) {
+  const effects = dialog.getAnimations?.() || [];
+  Promise.allSettled(effects.map(a => a.finished)).then(() => {
+    if (!dialog.open) cleanup();
+  });
+}
+
+const cards = all(".album-card"), photos = $(".album-photos");
+const albumStatus = $(".album-status"), albumRetry = $(".album-retry");
+let archiveRequest, albumVersion = 0;
+function loadAlbums() {
+  if (archiveRequest) return archiveRequest;
+  archiveRequest = new Promise((resolve, reject) => {
+    const script = document.createElement("script");
+    script.src = "albums.generated.js";
+    script.onerror = reject;
+    script.onload = () => {
+      const data = window.PHOTO_ALBUMS;
+      if (!Array.isArray(data) || data.length !== cards.length ||
+          !data.every((item, index) => item?.title === $("b", cards[index]).textContent &&
+            Array.isArray(item.photos) && item.photos.length > (index ? 0 : 2) &&
+            item.photos.every(pic => typeof pic?.src === "string" && pic.src.startsWith("gallery/full/") &&
+              typeof pic.thumb === "string" && pic.thumb.startsWith("gallery/thumb/") &&
+              typeof pic.srcset === "string" && pic.srcset.length && pic.width > 0 && pic.height > 0))) {
+        reject(new Error("Неверные данные фотоархива"));
+      } else resolve(data);
+    };
+    document.head.append(script);
+  }).catch(error => {
+    document.querySelector('script[src="albums.generated.js"]')?.remove();
+    archiveRequest = undefined;
+    throw error;
+  });
+  return archiveRequest;
+}
+function thumb(item, i, items) {
   const button = document.createElement("button"), img = new Image();
+  button.className = item.height > item.width ? "album-photo portrait" : "album-photo";
+  button.setAttribute("aria-label", "Открыть фото " + (i + 1) + " из " + items.length);
+  button.setAttribute("aria-haspopup", "dialog");
   img.loading = "lazy";
-  img.width = 480;
-  img.height = 320;
+  img.width = item.width;
+  img.height = item.height;
   img.decoding = "async";
-  img.alt = title;
-  img.onload = () => img.classList.add("ready");
-  img.onerror = () => img.alt = "Превью недоступно. " + title;
-  img.src = src;
+  img.alt = item.alt;
+  img.onload = () => button.classList.add("ready");
+  img.onerror = () => button.classList.add("unavailable");
+  img.sizes = "(max-width: 760px) 46vw, (max-width: 1050px) 29vw, min(22vw, 285px)";
+  img.srcset = item.srcset;
+  img.src = item.thumb;
   button.append(img);
-  button.onclick = action;
+  button.onclick = () => view(items, i);
   return button;
 }
-function openAlbum(title, items) {
-  $(".album-title").textContent = title;
-  photos.replaceChildren(...items.map((item, i) => {
-    const button = thumb(item.thumb, item.alt, () => view(items, i, $("img", button)));
-    button.className = "album-photo";
-    return button;
-  }));
-  album.showModal();
+async function openAlbum(index) {
+  const id = ++albumVersion;
+  albumRetry.hidden = true;
+  albumStatus.textContent = "Открываем альбом…";
+  $(".album-title").textContent = $("b", cards[index]).textContent;
+  photos.replaceChildren();
+  if (!album.open) album.showModal();
+  else $(".album-close").focus({preventScroll:true});
   album.scrollTop = 0;
+  try {
+    const data = await loadAlbums();
+    if (!album.open || id !== albumVersion) return;
+    const {title, photos:list} = data[index];
+    const items = list.slice(index === 0 ? 2 : 0).map((photo, i) => ({
+      ...photo, title, alt: title + ", фотография " + (i + 1)
+    }));
+    albumStatus.textContent = "";
+    photos.replaceChildren(...items.map(thumb));
+  } catch {
+    if (!album.open || id !== albumVersion) return;
+    albumStatus.textContent = "Не удалось открыть альбом";
+    albumRetry.hidden = false;
+    albumRetry.onclick = () => openAlbum(index);
+  }
 }
-album.onclose = () => { if (!album.open) photos.replaceChildren(); };
+cards.forEach((card, index) => card.onclick = () => openAlbum(index));
+album.onclose = () => {
+  if (album.open) return;
+  albumVersion++;
+  afterExit(album, () => photos.replaceChildren());
+};
 if (window.ResizeObserver) {
-  new ResizeObserver(() => {
-    album.style.setProperty("--head-height", $(".album-head").offsetHeight + "px");
+  new ResizeObserver(([entry]) => {
+    album.style.setProperty("--head-height", entry.target.offsetHeight + "px");
   }).observe($(".album-head"));
 }
-function loadAlbums() {
-  const script = document.createElement("script");
-  script.src = "albums.generated.js";
-  script.onerror = () => {
-    const retry = document.createElement("button");
-    retry.textContent = "Не удалось загрузить фотоархив. Повторить";
-    retry.onclick = loadAlbums;
-    grid.replaceChildren(retry);
-  };
-  script.onload = () => {
-    grid.replaceChildren();
-    window.PHOTO_ALBUMS.forEach(({title, cover, photos}, index) => {
-      // Preserve the published selection in the first rehearsal album.
-      const items = photos.slice(index === 0 ? 2 : 0).map((photo, i) => ({
-        ...photo, title, alt: title + ", фотография " + (i + 1)
-      }));
-      const button = thumb(cover, "", () => openAlbum(title, items));
-      button.className = "album-card";
-      const text = document.createElement("span");
-      const heading = document.createElement("b");
-      heading.textContent = title;
-      text.append(heading);
-      button.append(text);
-      grid.append(button);
-      observer?.observe(button);
-    });
-  };
-  document.head.append(script);
-}
-if (window.IntersectionObserver) {
-  const near = new IntersectionObserver(entries => {
-    if (!entries[0].isIntersecting) return;
-    near.disconnect();
-    loadAlbums();
-  }, {rootMargin: "900px"});
-  near.observe($("#archive"));
-} else loadAlbums();
 
 const frame = $(".video-frame"), play = $(".play"), stop = $(".stop");
 const playerStatus = $(".player-status");
-let playerTimer;
 play.hidden = false;
 function stopVideo() {
-  clearTimeout(playerTimer);
-  playerStatus.textContent = "";
   $("iframe", frame)?.remove();
   stop.hidden = true;
   play.hidden = false;
+  playerStatus.textContent = "";
 }
 play.onclick = () => {
   const iframe = document.createElement("iframe");
   iframe.title = "Видео театра танца «Зеркальный мир»";
   iframe.allowFullscreen = true;
-  const suggestLink = () => {
-    playerStatus.textContent = "Если видео не загрузилось, откройте его по ссылке на Rutube.";
-  };
-  playerTimer = setTimeout(suggestLink, 10000);
-  iframe.onerror = suggestLink;
-  iframe.onload = () => {
-    if (!iframe.isConnected) return;
-    clearTimeout(playerTimer);
-    playerStatus.textContent = "";
+  iframe.onerror = () => {
+    if (iframe.isConnected) playerStatus.textContent = "Плеер недоступен. Откройте видео на Rutube.";
   };
   iframe.src = frame.dataset.player;
   play.hidden = true;
   stop.hidden = false;
-  if (motion()) iframe.animate([{opacity:0}, {opacity:1}], {duration:280});
   frame.append(iframe);
-  iframe.focus();
+  if (motion()) iframe.animate([{opacity:0}, {opacity:1}], {duration:230});
+  iframe.focus({preventScroll:true});
 };
-stop.onclick = async () => {
-  const iframe = $("iframe", frame);
-  if (motion() && iframe) {
-    const fade = iframe.animate([{opacity:1},{opacity:0}], {duration:240, fill:"forwards"});
-    await fade.finished.catch(() => {});
-    if (!iframe.isConnected) return;
-  }
+stop.onclick = () => {
   stopVideo();
-  play.focus();
+  play.focus({preventScroll:true});
 };
-document.addEventListener("visibilitychange", () => {
-  if (document.hidden) stopVideo();
-  else onScroll();
-});
 addEventListener("pagehide", stopVideo);
-if (window.IntersectionObserver) new IntersectionObserver(entries => {
-  if (!entries[0].isIntersecting && !document.fullscreenElement) stopVideo();
-}).observe(frame);
 
-// Keep the native disclosure open until the collapse has finished. Reverse
-// the same timeline on rapid clicks instead of restarting at full height.
-const reviews = $(".visit .more");
-const rows = $(".reviews-grid", reviews);
-let folding;
-$("summary", reviews).addEventListener("click", event => {
-  if (!motion()) return;
-  event.preventDefault();
-  if (folding) {
-    folding.reverse();
-    return;
-  }
-  const expanded = reviews.open;
-  reviews.open = true;
-  const height = rows.offsetHeight;
-  folding = rows.animate([
-    {height:"0px", opacity:0, overflow:"hidden", paddingBlock:"0px"},
-    {height:height + "px", opacity:1, overflow:"hidden", paddingBlock:"20px"}
-  ], {duration:420, easing:"cubic-bezier(.36,0,.26,1)", fill:"both"});
-  if (expanded) folding.reverse();
-  folding.finished.then(() => {
-    reviews.open = folding.playbackRate > 0;
-    folding.cancel();
-  }, () => {}).finally(() => { folding = null; });
-});
+// Measure a flow-root so margins, padding and multi-row reviews all reverse
+// on exactly the same timeline. Native details remain usable without JS.
+for (const details of all("details")) {
+  const summary = $("summary", details);
+  const panel = document.createElement("div");
+  panel.className = "fold";
+  while (summary.nextSibling) panel.append(summary.nextSibling);
+  details.append(panel);
+  let timeline;
+  const finish = () => {
+    details.open = details.dataset.fold === "open";
+    delete details.dataset.fold;
+    timeline?.cancel();
+    timeline = null;
+  };
+  summary.addEventListener("click", event => {
+    if (!timeline && !motion()) return;
+    event.preventDefault();
+    const open = timeline ? details.dataset.fold !== "open" : !details.open;
+    details.dataset.fold = open ? "open" : "closed";
+    if (timeline) {
+      if (!motion()) finish();
+      else timeline.reverse();
+      return;
+    }
+    details.open = true;
+    const height = panel.getBoundingClientRect().height;
+    timeline = panel.animate([
+      {height:"0px", opacity:0},
+      {height:height + "px", opacity:1}
+    ], {duration:Math.min(340, 210 + height / 7), easing:"cubic-bezier(.36,0,.26,1)", fill:"both"});
+    if (!open) timeline.reverse();
+    timeline.onfinish = finish;
+  });
+  addEventListener("resize", () => { if (timeline) finish(); });
+}

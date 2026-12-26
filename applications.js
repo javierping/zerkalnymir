@@ -21,7 +21,7 @@
     form.querySelector(".agreement").hidden = true;
     fields.consent.required = false;
     form.querySelector(".mode-note").textContent =
-      "Текст останется на устройстве. Скопируйте его и отправьте в MAX или Telegram самостоятельно.";
+      "Сайт подготовит текст на вашем устройстве. Скопируйте его и отправьте Анне Александровне в MAX или Telegram. Мессенджер обработает данные по своим правилам.";
   }
   submit.textContent = initialText;
   if (!automatic) form.querySelector("legend").textContent = "Текст для сообщения";
@@ -31,11 +31,11 @@
   form.hidden = !automatic;
   toggle.hidden = automatic;
   toggle.onclick = () => {
-    cloud.hidden = !cloud.hidden;
-    form.hidden = !cloud.hidden;
-    toggle.textContent = cloud.hidden ? "Вернуться к анкете" : "Записаться через MAX или Telegram";
-    if (!form.hidden) fields.name.focus();
-    else toggle.focus();
+    // Expand below the live questionnaire. Keep both drafts and the keyboard focus.
+    form.hidden = !form.hidden;
+    toggle.setAttribute("aria-expanded", String(!form.hidden));
+    toggle.focus({preventScroll: true});
+    if (!form.hidden) toggle.scrollIntoView({block: "nearest"});
   };
 
   function invalid(field, reason) {
@@ -45,10 +45,12 @@
     hint.className = "field-error";
     hint.id = id;
     hint.textContent = reason;
-    field.closest("label").append(hint);
+    const label = field.closest("label");
+    label.append(hint);
     field.setAttribute("aria-invalid", "true");
-    field.setAttribute("aria-describedby", id);
-    field.focus();
+    field.setAttribute("aria-describedby", [field.dataset.hint, id].filter(Boolean).join(" "));
+    field.focus({preventScroll: true});
+    label.scrollIntoView({block: "nearest", behavior: "instant"});
     return null;
   }
 
@@ -73,7 +75,8 @@
   form.addEventListener("input", ({target}) => {
     document.getElementById("error-" + target.name)?.remove();
     target.removeAttribute("aria-invalid");
-    target.removeAttribute("aria-describedby");
+    if (target.dataset.hint) target.setAttribute("aria-describedby", target.dataset.hint);
+    else target.removeAttribute("aria-describedby");
     status.textContent = "";
     submit.textContent = initialText;
   });

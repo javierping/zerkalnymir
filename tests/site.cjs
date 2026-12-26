@@ -4,6 +4,24 @@ const { chromium } = require("playwright");
 const url = "http://127.0.0.1:8132/";
 const errors = [];
 
+async function localOnly(page) {
+  await page.route("**/*", route => {
+    const request = route.request();
+    if (request.url().startsWith(url) && request.method() === "GET") return route.continue();
+    if (request.method() !== "GET") errors.push("Blocked " + request.method());
+    return route.fulfill({contentType:"text/html", body:"<p>Local fixture</p>"});
+  });
+}
+
+async function committed(page, index, total) {
+  await page.waitForFunction(({index, total}) => {
+    const image = document.querySelector(".lightbox-media img:not(.retiring)");
+    const count = document.querySelector(".lightbox-count").textContent;
+    return image?.complete && image.naturalWidth > 0 && !image.hidden &&
+      count === index + " / " + total && document.querySelector(".lightbox-title").textContent.trim().length > 0;
+  }, {index, total});
+}
+
 async function exercise(browser) {
   for (const width of [320,360,390,430,768,844,1024,1440,1920]) {
     const mobile = width < 760;
@@ -18,14 +36,14 @@ async function exercise(browser) {
     page.on("response", r => {
       if (r.url().startsWith(url) && r.status() >= 400) errors.push(r.url());
     });
-    await page.route("https://forms.yandex.ru/**", route => route.fulfill({contentType:"text/html", body:"<p>Local placeholder</p>"}));
+    await localOnly(page);
     await page.goto(url);
     await page.evaluate(() => document.fonts.ready);
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "width " + width);
     assert.equal(await page.locator(".video-frame iframe").count(), 0);
     assert.equal(await page.evaluate(() => document.getAnimations().length), 0);
     assert(await page.evaluate(() => [...document.querySelectorAll('a[href^="#"]')].every(a => document.querySelector(a.hash))));
-    assert(await page.evaluate(() => ["tel:", "https://max.ru/", "https://yandex.ru/maps/", "tg://", "https://rutube.ru/video/"]
+    assert(await page.evaluate(() => ["tel:", "https://max.ru/", "https://yandex.ru/maps/", "https://t.me/", "https://rutube.ru/video/"]
       .every(prefix => [...document.links].some(a => a.href.startsWith(prefix)))));
     await page.click(".menu-btn");
     assert(await page.isVisible(".drawer"));
@@ -38,7 +56,7 @@ async function exercise(browser) {
     assert(await page.evaluate(() => document.querySelector("#director").getBoundingClientRect().top >= document.querySelector("header").offsetHeight));
     if (width === 390 || width === 1440) {
       await page.locator(".brand").first().click();
-      for (let title of ["Неотступно", "Дневник важных дат", "Глиняных дел мастер", "Тайна главной игрушки", "Сказ о солнце"]) {
+      for (let title of ["Неотступно", "Дневник важных дат", "Тайна главной игрушки", "Сказ о солнце"]) {
         await page.click(".next");
         await page.locator(".scene-name").getByText(title).waitFor();
       }
@@ -48,7 +66,7 @@ async function exercise(browser) {
       await page.click(".prev");
       await page.locator(".scene-name").getByText("Сказ о солнце").waitFor();
       await page.click(".enlarge");
-      assert.equal(await page.textContent(".lightbox-count"), "1 / 5");
+      await committed(page, 1, 4);
       await page.keyboard.press("Escape");
       assert(await page.evaluate(() => document.activeElement.matches(".enlarge")));
       if (mobile) {
@@ -60,30 +78,36 @@ async function exercise(browser) {
       }
       await page.click(".menu-btn");
       await page.click('.drawer [href="#video"]');
-      await page.route("https://rutube.ru/**", r => r.fulfill({contentType:"text/html", body:"<p>Test player</p>"}));
       await page.click(".play");
       assert.equal(await page.locator("iframe[allowfullscreen]").count(), 1);
       await page.click(".stop");
       assert.equal(await page.locator(".video-frame iframe").count(), 0);
       await page.click(".play");
-      await page.evaluate(() => document.querySelector("#archive").scrollIntoView());
-      await page.waitForFunction(() => !document.querySelector(".video-frame iframe"));
+      await page.evaluate(() => {
+        document.querySelector("#archive").scrollIntoView();
+        return new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+      });
+      assert.equal(await page.locator(".video-frame iframe").count(), 1);
+      await page.click(".stop");
+      await page.waitForSelector(".video-frame iframe", {state:"detached"});
       const cards = page.locator(".album-card");
       await cards.first().waitFor();
       assert.equal(await cards.count(), 8);
       await cards.first().click();
+      await page.waitForSelector(".album-dialog[open] .album-photo");
       assert.equal(await page.locator(".album-photo").count(), 21);
       await page.locator(".album-photo").first().click();
-      await page.waitForFunction(() => document.querySelector(".lightbox-media img").naturalWidth > 0);
+      await committed(page, 1, 21);
       await page.keyboard.press("ArrowRight");
-      assert.equal(await page.textContent(".lightbox-count"), "2 / 21");
+      await committed(page, 2, 21);
       await page.keyboard.press("ArrowLeft");
+      await committed(page, 1, 21);
       if (mobile) {
         const cdp = await context.newCDPSession(page);
         for (const [type,x] of [["touchStart",305],["touchMove",130],["touchEnd",0]]) {
           await cdp.send("Input.dispatchTouchEvent", {type,touchPoints:x ? [{x,y:350}] : []});
         }
-        assert.equal(await page.textContent(".lightbox-count"), "2 / 21");
+        await committed(page, 2, 21);
       }
       await page.keyboard.press("Escape");
       assert(await page.evaluate(() => document.activeElement.matches(".album-photo")));
@@ -91,11 +115,12 @@ async function exercise(browser) {
       assert(await page.evaluate(() => document.activeElement.matches(".album-card")));
       for (let i=1;i<8;i++) {
         await cards.nth(i).click();
+        await page.waitForSelector(".album-dialog[open] .album-photo");
         assert.equal(await page.locator(".album-photo").count(), await page.evaluate(n => window.PHOTO_ALBUMS[n].photos.length, i));
         await page.keyboard.press("Escape");
       }
       await page.locator(".work").first().click();
-      await page.waitForSelector(".lightbox[open]");
+      await committed(page, 1, await page.locator(".work").count());
       await page.keyboard.press("Escape");
       await page.click(".faq summary");
       assert(await page.isVisible(".faq details[open] p"));
@@ -123,7 +148,7 @@ async function exercise(browser) {
     console.log("OK", width);
   }
   const motion = await browser.newPage({viewport:{width:1280,height:840},reducedMotion:"no-preference"});
-  await motion.route("https://forms.yandex.ru/**", r => r.fulfill({body:""}));
+  await localOnly(motion);
   await motion.goto(url);
   const railTheme = () => motion.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--thumb").trim());
   const stageThumb = await railTheme();
@@ -135,22 +160,25 @@ async function exercise(browser) {
   await motion.click('.drawer a[href="#projects"]');
   await motion.waitForURL("**/#projects");
   await motion.locator(".work").first().click();
-  await motion.waitForFunction(() => document.querySelector(".lightbox-media img").naturalWidth > 0);
+  const works = await motion.locator(".work").count();
+  await committed(motion, 1, works);
   await motion.keyboard.press("ArrowRight");
+  await committed(motion, 2, works);
   await motion.keyboard.press("ArrowLeft");
+  await committed(motion, 1, works);
   await motion.keyboard.press("Escape");
   await motion.waitForSelector(".lightbox", {state:"hidden", timeout:1500});
   assert(await motion.evaluate(() => document.activeElement.matches(".work")));
   await motion.evaluate(() => {
     window.scrollTo({top:0,behavior:"instant"});
-    for (let i=0;i<12;i++) document.querySelector(".next").click();
+    for (let i=0;i<10;i++) document.querySelector(".next").click();
   });
   await motion.waitForFunction(() => document.querySelector(".scene-name").textContent.includes("Дневник")
     && document.querySelectorAll(".scenery img").length === 1);
   // Use native scrollbars to catch lateral movement when locking the page.
   await motion.evaluate(() => document.querySelector("#archive").scrollIntoView({behavior: "instant"}));
   await motion.waitForSelector(".album-card");
-  await motion.waitForFunction(() => document.querySelectorAll(".album-card.enter").length === 0);
+  await motion.waitForFunction(() => document.querySelector('.drawer [aria-current]')?.hash === "#archive");
   const positions = () => motion.evaluate(() => [
     document.querySelector(".menu-btn").getBoundingClientRect().x,
     document.querySelector(".album-card:nth-child(4)").getBoundingClientRect().x,
@@ -159,7 +187,7 @@ async function exercise(browser) {
   const initial = await positions();
   assert.notEqual(await railTheme(), stageThumb);
   await motion.locator(".album-card").first().click();
-  await motion.waitForSelector(".album-dialog[open]");
+  await motion.waitForSelector(".album-dialog[open] .album-photo");
   assert.equal(await motion.locator(".album-dialog").evaluate(el => getComputedStyle(el).getPropertyValue("--thumb").trim()), stageThumb);
   assert.deepEqual(await positions(), initial);
   const last = motion.locator(".album-photo").last();
@@ -173,7 +201,7 @@ async function exercise(browser) {
   const scroll = await offset();
   await last.click();
   assert.deepEqual(await positions(), initial);
-  await motion.waitForSelector(".lightbox[open]");
+  await committed(motion, 21, 21);
   await motion.keyboard.press("Escape");
   await motion.waitForSelector(".lightbox", {state:"hidden", timeout:1500});
   assert.equal(await offset(), scroll);
@@ -185,7 +213,7 @@ async function exercise(browser) {
   console.log("Motion, rapid input and focus restoration OK");
 
   const nojs = await browser.newPage({javaScriptEnabled:false, viewport:{width:360,height:720}});
-  await nojs.route("https://forms.yandex.ru/**", route => route.fulfill({status:200,body:""}));
+  await localOnly(nojs);
   await nojs.goto(url);
   assert(await nojs.isVisible(".studio-phone") && await nojs.isVisible(".studio-address"));
   assert(!await nojs.isVisible("form"));
