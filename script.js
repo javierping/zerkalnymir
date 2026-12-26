@@ -229,8 +229,8 @@ const slider = $(".slider"), scrub = $(".position input"), stage = $(".scenery")
 const scenes = [
   {src: $("img", stage).getAttribute("src"), title: $(".scene-name").textContent, alt: $("img", stage).alt},
   performances[4],
-  {src: "gallery/full/дневник важных дат/DSC_6929.webp", title: "«Дневник важных дат»", alt: "Две танцовщицы в чёрных платьях на сцене в лиловом свете"},
-  {src: "gallery/full/тайна глваной игрушки/Зеркальный Мир '24-288.webp", title: "«Тайна главной игрушки»", alt: "Танцовщица в зелёном костюме в глубоком прогибе"}
+  {src: "gallery/full/тайна глваной игрушки/Зеркальный Мир '24-126.webp", title: "«Тайна главной игрушки» · дуэт", alt: "Танцовщицы в белом и синем костюмах исполняют поддержку в лиловом свете"},
+  {src: "gallery/full/тайна глваной игрушки/Зеркальный Мир '24-288.webp", title: "«Тайна главной игрушки» · соло", alt: "Танцовщица в зелёном костюме в глубоком прогибе"}
 ];
 const enlarge = $(".enlarge");
 const hero = viewer(stage, $(".scene-status"), $(".scene-retry"), (item, index, count) => {
