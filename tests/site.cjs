@@ -137,7 +137,7 @@ async function exercise(browser) {
       await page.click(".submit");
       assert(await page.isVisible(".application-dialog"));
       assert.match(await page.inputValue(".application-text"), /\+70000000000/);
-      assert.equal(await page.locator(".application-dialog a").count(), 3);
+      assert.equal(await page.locator(".application-dialog a").count(), 2);
       await page.keyboard.press("Escape");
       assert.equal(await page.inputValue("[name=age]"), "8");
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));

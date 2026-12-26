@@ -156,7 +156,7 @@
         headers: {"Content-Type": "application/json"}, signal: controller.signal,
         body: JSON.stringify({...data, idempotency_key: key}),
       });
-      if (response.status === 429) return failed("Слишком много попыток. Подождите минуту или позвоните.");
+      if (response.status === 429) return failed("Слишком много попыток. Повторите позже или напишите в MAX или Telegram.");
       if (response.status === 409) {
         fingerprint = null;
         return failed("Номер запроса уже занят. Проверьте данные и повторите отправку.");
