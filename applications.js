@@ -30,13 +30,31 @@
   cloud.hidden = automatic;
   form.hidden = !automatic;
   toggle.hidden = automatic;
+  let fold;
+  function settle() {
+    form.hidden = toggle.getAttribute("aria-expanded") !== "true";
+    fold?.cancel();
+    fold = null;
+  }
+  window.addEventListener("resize", () => { if (fold) settle(); });
   toggle.onclick = () => {
-    // Expand below the live questionnaire. Keep both drafts and the keyboard focus.
-    form.hidden = !form.hidden;
-    toggle.setAttribute("aria-expanded", String(!form.hidden));
+    const opening = toggle.getAttribute("aria-expanded") !== "true";
+    toggle.setAttribute("aria-expanded", String(opening));
     toggle.focus({preventScroll: true});
-    if (!form.hidden) toggle.scrollIntoView({block: "nearest"});
+    if (!form.animate || matchMedia("(prefers-reduced-motion: reduce)").matches ||
+        document.documentElement.classList.contains("quiet")) return settle();
+    if (fold) return fold.reverse();
+    form.hidden = false;
+    const height = form.getBoundingClientRect().height;
+    const paddingBlock = getComputedStyle(form).paddingBlockStart;
+    fold = form.animate([
+      {height:"0px", paddingBlock:"0px", opacity:0, overflow:"clip"},
+      {height:height + "px", paddingBlock, opacity:1, overflow:"clip"}
+    ], {duration:320, easing:"cubic-bezier(.36,0,.26,1)", fill:"both"});
+    if (!opening) fold.reverse();
+    fold.onfinish = settle;
   };
+  form.addEventListener("focusin", () => { if (fold) settle(); });
 
   function invalid(field, reason) {
     const id = "error-" + field.name;

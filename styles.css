@@ -79,6 +79,14 @@ button,input,textarea,fieldset { padding: 0; border: 0; background: none; font: 
 button,a,summary { transition: color var(--fast),background-color var(--fast),border-color var(--fast),transform var(--fast) }
 button:active,.button:active { transform: translateY(1px) }
 :focus-visible { outline: 3px solid #7741ea; outline-offset: 3px; box-shadow: 0 0 0 3px white }
+summary:focus-visible,.manual-mode:focus-visible {
+  outline: none;
+  box-shadow: inset 0 -2px var(--purple);
+  color: var(--purple);
+}
+@media (forced-colors: active) {
+  summary:focus-visible,.manual-mode:focus-visible { outline: 2px solid Highlight }
+}
 ::selection { color: var(--ink); background: var(--lilac) }
 [id],:focus { scroll-margin-top: calc(var(--bar) + 10px) }
 dialog :focus { scroll-margin: 10px }
@@ -404,7 +412,7 @@ dialog h3 { margin-bottom: 20px }
 @media (prefers-reduced-motion: no-preference) {
   html:not(.quiet) { scroll-behavior: smooth }
   html:not(.quiet) :is(.bar, .watch, .slides, .stop, .play, .album-photo.ready img) { animation: shade 230ms ease-out }
-  html:not(.quiet) :is(.hero h1, .hero-lead, .hero-actions, .form:not([hidden]), .field-error, #form-status:not(:empty)) {
+  html:not(.quiet) :is(.hero h1, .hero-lead, .hero-actions, .field-error, #form-status:not(:empty)) {
     animation: appear 310ms var(--ease) backwards;
     animation-delay: var(--delay,0ms);
   }
