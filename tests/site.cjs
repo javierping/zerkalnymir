@@ -56,7 +56,7 @@ async function exercise(browser) {
     assert(await page.evaluate(() => document.querySelector("#director").getBoundingClientRect().top >= document.querySelector("header").offsetHeight));
     if (width === 390 || width === 1440) {
       await page.locator(".brand").first().click();
-      for (let title of ["Неотступно", "Дневник важных дат", "Тайна главной игрушки", "Сказ о солнце"]) {
+      for (let title of ["Неотступно", "· дуэт", "· соло", "Сказ о солнце"]) {
         await page.click(".next");
         await page.locator(".scene-name").getByText(title).waitFor();
       }
@@ -182,7 +182,7 @@ async function exercise(browser) {
     window.scrollTo({top:0,behavior:"instant"});
     for (let i=0;i<10;i++) document.querySelector(".next").click();
   });
-  await motion.waitForFunction(() => document.querySelector(".scene-name").textContent.includes("Дневник")
+  await motion.waitForFunction(() => document.querySelector(".scene-name").textContent.includes("· дуэт")
     && document.querySelectorAll(".scenery img").length === 1);
   // Use native scrollbars to catch lateral movement when locking the page.
   await motion.evaluate(() => document.querySelector("#archive").scrollIntoView({behavior: "instant"}));
